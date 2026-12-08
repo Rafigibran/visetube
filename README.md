@@ -1,290 +1,117 @@
-<div align="center">
-
-<img src=".github/assets/icon.png" width="112" height="112" alt="ViseTube icon">
-
 # ViseTube
 
-### Built on SmartTube. Made for your phone.
+ViseTube adalah aplikasi video original berbasis Flutter, versi 1.1.0+2, package `com.rafdevplay.visetube`, tanpa iklan dan tanpa login. Semua judul, nama channel, deskripsi, dan komentar di dalam mode contoh adalah data contoh karangan, bukan konten YouTube asli. Desainnya memakai tema gelap navy original, bukan aset, logo, atau kode YouTube. ViseTube bukan afiliasi NewPipe atau YouTube.
 
-**Developer:** Rafi Gibran
+## Hasil dry-run Reverse API Engineer
 
-An unofficial YouTube client for Android phones and tablets, built on
-[SmartTube](https://github.com/yuliskov/SmartTube) by [@yuliskov](https://github.com/yuliskov).<br>
-Sign in with a code, keep it playing in the background, save videos for offline,
-and cast to SmartTube on your TV.
+Reverse API Engineer (rae) 0.17.0 sudah terpasang di venv lokal dan sudah dijalankan sampai tahap dry-run saja. Dry-run headless untuk youtube.com berstatus ok, dengan satu peringatan bahwa `ANTHROPIC_API_KEY` tidak diset. Dry-run headed gagal dengan `config_invalid` karena Chrome remote debugging tidak aktif di VM.
 
-[![Latest release](https://img.shields.io/github/v/release/Rafigibran/visetube?style=flat-square&label=release&color=1E2A78)](https://github.com/Rafigibran/visetube/releases/latest)
-[![Android 7.0+](https://img.shields.io/badge/Android-7.0%2B-1E2A78?style=flat-square)](#download)
-[![License: MIT](https://img.shields.io/badge/license-MIT-1E2A78?style=flat-square)](LICENSE)
-[![Built on SmartTube](https://img.shields.io/badge/built_on-SmartTube-1E2A78?style=flat-square)](https://github.com/yuliskov/SmartTube)
+Tidak ada capture RAE sungguhan yang dijalankan. Alasannya:
 
-**[Download](#download) · [Features](#features) · [How sign-in works](#how-sign-in-works) · [FAQ](#faq) · [Credits](#built-on-smarttube)**
+1. Tidak ada auth model yang tersedia untuk menjalankan capture agent.
+2. YouTube memakai deteksi bot yang agresif, sehingga capture browser berisiko diblokir.
+3. API privat YouTube (Innertube) bukan API resmi.
 
-<br>
-
-<img src=".github/assets/hero.webp" width="100%" alt="Three ViseTube screens: the sign-in code, the watch page with SponsorBlock segments, and the Downloads tab">
+## Urutan sumber data
 
-</div>
-
-> [!NOTE]
-> **ViseTube is SmartTube's work underneath.** The engine that talks to YouTube, the account
-> sign-in and the SponsorBlock, DeArrow and Return YouTube Dislike integrations all come from
-> [SmartTube](https://github.com/yuliskov/SmartTube). ViseTube adds a touch interface, its own
-> player and offline saving. It is an independent project, not endorsed by SmartTube's developer.
-> ViseTube takes no donations: if you find it useful, [support SmartTube](https://github.com/yuliskov/SmartTube#donation).
-
-## Features
-
-<table>
-<tr>
-<td width="50%" valign="top">
-
-#### Your account, in seconds
-Sign in once with a code and your subscriptions, history, playlists, Watch later and
-recommendations load from your account. It doesn't need microG, GmsCore, root or a patched app.
-Signing in is optional; signed out, YouTube still personalises Home from what you watch.
-
-</td>
-<td width="50%" valign="top">
-
-#### Keeps playing
-Background playback with the screen off, picture-in-picture, and a mini-player you can
-drag down while you keep browsing. Lock-screen and headset controls work too.
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
-#### Save for offline
-Pick a quality up to 1080p, or keep only the audio. Saved videos play in the same player
-with no connection, and they show up in your gallery.
-
-</td>
-<td valign="top">
-
-#### Measured speed
-The first screen appears in about 0.24 s, and a related video shows its first frame about half
-a second after you tap it ([Pixel 9 medians](#how-fast)). The interface is plain Material Design,
-in a dark theme (a light one is on the way).
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
-#### Less noise
-**SponsorBlock** skips sponsor segments, **DeArrow** swaps clickbait titles and thumbnails,
-and **Return YouTube Dislike** shows estimated dislike counts. Shorts are hidden in Home and
-Subscriptions.
-
-</td>
-<td valign="top">
-
-#### Works with SmartTube on your TV
-Pair with SmartTube on the TV using its Remote control code. You can also play straight to a
-Chromecast from the phone (no live streams or subtitles in that mode), or use the TV's own
-YouTube app.
-
-</td>
-</tr>
-</table>
-
-<details>
-<summary><b>Everything else</b></summary>
-
-- Up to 4K where the video and the phone allow (1080p by default), with codec choice
-- Subtitles, including auto-translated tracks, and caption style and size
-- Playback speed from 0.25x to 2x, plus finer steps
-- Playlists: Play all, Shuffle, Save to playlist, New playlist, a queue with "Playing from…"
-- Several accounts, with a switcher, or none at all
-- Picture-in-picture on Android 8 and later
-- Read comments and live chat; chapters and dubbed audio tracks
-- Playback that waits out tunnels and dead zones and resumes where it stopped
-- English and Spanish
-
-</details>
-
-<p align="center">
-<img src=".github/assets/screens/channel.webp" width="23%" alt="Blender Studio channel page">
-<img src=".github/assets/screens/mini.webp" width="23%" alt="Mini-player over search results">
-<img src=".github/assets/screens/quality.webp" width="23%" alt="Quality picker up to 2160p60">
-<img src=".github/assets/screens/picker.webp" width="23%" alt="Save-for-offline quality picker with file sizes">
-</p>
-
-## Download
-
-<a href="https://github.com/Rafigibran/visetube/releases/latest"><img src="images/badge_github.png" height="64" alt="Get it on GitHub"></a>
-
-| Your device | File |
-|:--|:--|
-| Almost every phone from the last ~8 years | `ViseTube_<version>_arm64-v8a.apk` |
-| Older 32-bit phones | `ViseTube_<version>_armeabi-v7a.apk` |
-| Not sure (any ARM phone) | `ViseTube_<version>_universal.apk` (bigger) |
-| Older x86 devices and emulators | `ViseTube_<version>_x86.apk` |
-
-- **Requires Android 7.0 or newer.** ViseTube has its own package name
-  (`com.rafgibran.visetube`), so it installs next to SmartTube or the YouTube app.
-- **Updates:** with [Obtainium](https://obtainium.imranr.dev), choose *Add app* and paste
-  `https://github.com/Rafigibran/visetube`, or install a newer APK over the old one. ViseTube
-  also checks for new versions itself and offers them in the app.
-- **Verify what you install.** Every APK is signed with the same key. Its certificate SHA-256 is
-  `2e:f9:9d:76:ed:fa:d9:88:ad:17:cd:ee:8b:a1:8c:63:4e:23:0f:e1:e3:cb:1f:dc:6c:db:02:49:37:0a:36:c9`.
-  Check it with `apksigner verify --print-certs <file>.apk`. Each release also lists a SHA-256 for every file.
-  From 1.10.3 the APKs are built by GitHub Actions from the tagged source; check that with
-  `gh attestation verify <file>.apk -R Rafigibran/visetube`.
-  ViseTube's key is not SmartTube's, so neither app can update the other.
-- **Distributed on GitHub**, not on Google Play.
-
-## How sign-in works
-
-1. Open the **You** tab, tap the account row, then **Sign in**. ViseTube shows a short code.
-2. Tap **Continue with Google**. Google's own page opens: pick your account and allow access.
-   It may mention a TV, because ViseTube signs in the same way a TV does.
-3. Come back. Sign-in finishes by itself.
-
-Your password is only ever typed into Google's page, never into ViseTube. The login token is
-stored on your phone and never sent to the developer. You can revoke it at any time at
-[myaccount.google.com/security](https://myaccount.google.com/security), under
-*Your connections to third-party apps & services*.
-
-## How fast
-
-Medians measured on a Pixel 9 with release builds: small samples, one phone, one carrier, and the
-mobile-data runs were on different days. The method and the full table are in
-[STATUS.md](docs/mobile-port/STATUS.md).
+`ApiClient` di `lib/data/youtube_api.dart` mencoba sumber data dengan urutan berikut:
 
-| | Wi-Fi | Mobile data |
-|:--|--:|--:|
-| Open the app → first screen | 0.24 s | 0.24 s |
-| Open the app → Home fully painted | 1.35 s | 1.56 s |
-| Tap a related video → first frame | 0.50 s | 0.53 s |
-| Tap a related video → picture visible | 0.66 s | 0.73 s |
-| Reopen a half-watched video → picture | 0.37 s | – |
-| Tap a shared link → first frame | 0.66 s | 0.84 s |
-
-## ViseTube and SmartTube
+1. API resmi, bila `--dart-define=YOUTUBE_API_KEY` terisi. Sumber ini memakai `YoutubeDataApiSource`.
+2. API gaya NewPipe, sebagai default tanpa key. Sumber ini memakai `NewPipeStyleDataSource` di `lib/data/newpipe_api.dart`.
+3. Data contoh lokal, sebagai fallback otomatis bila sumber 1 atau 2 gagal. Sumber ini memakai `SampleDataSource` di `lib/data/sample_data.dart`.
 
-|  | SmartTube | ViseTube |
-|:--|:--|:--|
-| Made for | Android TV and TV boxes | Phones and tablets |
-| Controls | TV remote (D-pad) | Touch and gestures |
-| Interface | Leanback | Material Design |
-| Engine | MediaServiceCore + SharedModules | Forks of the same modules |
-| Player | ExoPlayer | androidx Media3 |
-| Offline saving | No | Yes |
-| License | MIT | MIT |
+Beranda menampilkan label Live bila data berasal dari sumber Live, dan label Contoh beserta banner bila fallback ke data contoh sudah terjadi. Pencarian, trending, dan Shorts memakai sumber yang sama. Thumbnail memakai `Image.network` dari URL API bila ada, dengan fallback ke blok gradasi warna lama bila gambar gagal dimuat.
 
-Have an Android TV? Get [SmartTube](https://github.com/yuliskov/SmartTube). It's excellent,
-and ViseTube can cast to it.
+## API gaya NewPipe (Innertube WEB, tanpa akun)
 
-## FAQ
+Pendekatan ini mengikuti NewPipe Extractor, pustaka di balik aplikasi NewPipe (GPLv3), yang dibaca secara read-only dari repo TeamNewPipe/NewPipeExtractor. Tidak ada kode Java NewPipe yang disalin, tidak ada jar extractor yang dipakai, dan tidak ada judul atau thumbnail nyata yang disalin. Implementasi Dart di `lib/data/newpipe_api.dart` ditulis original berdasarkan perilaku yang didokumentasikan di kode extractor tersebut. Bila API resmi dibatasi atau proprietary, NewPipe mem-parse website atau memakai internal API, tanpa perlu akun. ViseTube mengikuti pola yang sama untuk sumber defaultnya, tanpa kredensial akun, tanpa cookie login, dan tanpa key pribadi.
 
-<details>
-<summary><b>Do I need microG, GmsCore, root or ReVanced?</b></summary>
+### Endpoint dan client yang dipakai
 
-No. ViseTube isn't a patched YouTube app. It signs in with a code the way a TV does, so it
-doesn't need Google Play Services or a stand-in for them.
+Endpoint, semua di bawah `https://www.youtube.com/youtubei/v1/`, dengan POST JSON dan parameter `prettyPrint=false`, tanpa parameter `key`:
 
-</details>
+1. `search`, untuk pencarian dan kategori. Body memakai context client WEB ditambah `query`. Tanpa `params` pemfilter tipe, karena nilai `params` untuk filter video atau channel belum terverifikasi dari pembacaan dan ditandai unknown. Hasil dibaca dari `contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents`, tiap `itemSectionRenderer.contents` berisi `videoRenderer`, `channelRenderer`, `playlistRenderer`, `showRenderer`, atau `lockupViewModel`.
+2. `browse`, untuk trending, dengan `browseId` `FEtrending` dan tanpa `params`. Nilai `params` trending dari extractor belum terverifikasi dan ditandai unknown, jadi tidak dipakai. Respons di-parse secara rekursif dan toleran terhadap dua layout, `richGridRenderer` dan `twoColumnBrowseResultsRenderer`, karena layout trending saat ini belum terkonfirmasi dari file feed extractor terbaru.
+3. `player`, untuk detail video. Body memakai context client WEB ditambah `videoId`, `contentCheckOk` true, `racyCheckOk` true, `cpn` 16 karakter, dan `playbackContext` dengan referer halaman watch. Hanya client WEB yang dipakai di v1.1. Extractor juga memakai client VISIONOS untuk stream, beserta poToken dan SABR, dan itu di luar cakupan v1.1 dan ditandai unknown.
+4. Continuation, untuk halaman berikutnya. Token dibaca dari `continuationItemRenderer.continuationEndpoint.continuationCommand.token`. Halaman lanjutan diminta dengan POST ke endpoint yang sama (`search` atau `browse`) dengan body context ditambah `continuation`, dan dibaca dari `onResponseReceivedCommands[0].appendContinuationItemsAction.continuationItems`.
 
-<details>
-<summary><b>How is it different from NewPipe, LibreTube or ReVanced?</b></summary>
+Context client WEB mengikuti `prepareDesktopJsonBuilder` di extractor: `context.client` berisi `hl` `id`, `gl` `ID`, `clientName` `WEB`, `clientVersion` dari hasil ekstraksi, `originalUrl` `https://www.youtube.com`, `platform` `DESKTOP`, dan `utcOffsetMinutes` 0; `context.request` berisi `internalExperimentFlags` kosong dan `useSsl` true; `context.user` berisi `lockedSafetyMode` false.
 
-They're all good apps, and which one fits depends on what you want. NewPipe and LibreTube
-don't sign in to a Google account; they keep subscriptions on your phone or on a Piped server.
-ReVanced patches the official app and needs GmsCore unless you're rooted.
-ViseTube is built on SmartTube, so it uses your real account without any of that.
+Header mengikuti `getYouTubeHeaders` di extractor: `Origin` dan `Referer` `https://www.youtube.com`, `X-YouTube-Client-Name` `1`, `X-YouTube-Client-Version` berisi versi client yang diekstrak, cookie `SOCS=CAE=` (cookie penolakan persetujuan default di extractor terbaru), dan `Content-Type` `application/json`.
 
-</details>
+### Versi client WEB dan key publik
 
-<details>
-<summary><b>Is there another SmartTube-based phone app?</b></summary>
+Extractor terbaru tidak lagi mengirim parameter `key` pada request Innertube WEB. Versi client lama memakai key publik yang tertanam di halaman web, tetapi perilaku terbaru yang diikuti ViseTube adalah tanpa key. Versi client WEB diperoleh dengan membaca `https://www.youtube.com/sw.js_data`, membuang prefix `)]}'`, mem-parse JSON, dan membaca indeks `[0][2][0][0][16]`. Bila ekstraksi gagal, dipakai konstanta fallback `2.20260805.01.00` dari `ClientsConstants.java` di extractor, yang dideskripsikan di sana sebagai fallback terakhir bila ekstraksi gagal. Versi WEB berubah berkala, jadi fallback ini bisa basi. Fallback HTML dari halaman search untuk ekstraksi versi, yang ada di extractor, belum diimplementasikan di ViseTube dan ditandai unknown.
 
-Yes. [SmarterTube](https://github.com/CodeSculptor/SmarterTube) is another independent phone
-fork of SmartTube, worth comparing. The two are separate projects. One difference today
-(September 2026): ViseTube can save videos for offline.
+Tidak ada kredensial akun, cookie login, atau key pribadi yang di-hardcode di mana pun. Satu-satunya cookie yang dikirim adalah cookie penolakan persetujuan publik `SOCS=CAE=` di atas.
 
-</details>
+### Parsing
 
-<details>
-<summary><b>Is it safe? How do I know the APK is really ViseTube?</b></summary>
+1. `videoRenderer`: `videoId`, judul dari teks `title` (runs digabung, atau `simpleText`), channel dari `longBylineText` lalu `ownerText` lalu `shortBylineText`, `channelId` dari `browseEndpoint.browseId` di byline, durasi dari `lengthText` lalu `lengthSeconds` lalu overlay thumbnail, status live dari badge `BADGE_STYLE_TYPE_LIVE_NOW` atau overlay `LIVE`, tanggal dari `publishedTimeText`, jumlah tayang dari `viewCountText` lalu `shortViewCountText`, thumbnail terakhir dari `thumbnail.thumbnails` (URL dinormalkan ke https), dan deskripsi singkat dari `detailedMetadataSnippets` atau `descriptionSnippet`.
+2. `reelItemRenderer` untuk Shorts: judul dari `headline`, `videoId`, jumlah tayang dari `viewCountText`, dan thumbnail. Sesuai extractor, renderer ini tidak membawa nama channel, tanggal, atau durasi, jadi Shorts dari sumber Live menampilkan channel sebagai Tidak diketahui.
+3. `shortsLockupViewModel`: judul dari `overlayMetadata.primaryText.content`, jumlah tayang dari `overlayMetadata.secondaryText.content`, `videoId` dari `reelWatchEndpoint` lalu `watchEndpoint` di `inlinePlayerData`, dan thumbnail dari `thumbnail.sources` atau `thumbnailViewModel`.
+4. `lockupViewModel` untuk video reguler ada di hasil search, tetapi layout field-nya belum terverifikasi dan ditandai unknown, jadi renderer ini dilewati di v1.1.
+5. Durasi di-parse dari bentuk `12:34`, `1:02:03`, dan detik mentah. Jumlah tayang di-parse secara toleran untuk bentuk K, M, B, dan bentuk Indonesia rb dan jt, termasuk koma desimal seperti `1,2 rb`. Bentuk rb dan jt belum terverifikasi di kode extractor dan ditandai unknown, jadi parser bisa salah baca sebagian label.
+6. Parsing toleran terhadap field hilang. Respons yang tidak dikenali, respons HTML, respons terlalu pendek, dan alert error dari YouTube ditolak dengan `YoutubeApiException` berbahasa Indonesia. Status 403 dan 429 mendapat pesan khusus. Status playability bukan OK, termasuk alasan bot, ditolak dengan pesan yang menyebut alasannya.
 
-Up to 1.10.2 the APKs were built on the maintainer's computer. From 1.10.3 they're built by
-GitHub Actions from the tagged source, and each file has a build attestation you can check with
-`gh attestation verify <file>.apk -R Rafigibran/visetube`. The builds aren't reproducible yet. Check the signing
-certificate against the fingerprint under [Download](#download), and each file against the
-SHA-256 in its release notes. Every release is tagged, so you can read the exact source.
-The app has no analytics, no crash reporting and no ad SDKs, and the developer receives nothing.
-It talks to YouTube (which sees what you watch, as it would anywhere), to the community services
-you can switch off (SponsorBlock, DeArrow, Return YouTube Dislike), and to GitHub. Details are
-in [PRIVACY.md](PRIVACY.md).
+### Stream dan signatureCipher
 
-</details>
+Dari `streamingData` di respons player, ViseTube hanya memakai format di `formats` dan `adaptiveFormats` yang punya `url` langsung, dengan preferensi `video/mp4`. Format yang hanya punya `signatureCipher` atau `cipher` ditandai `cipheredOnly` dan dinyatakan tidak tersedia. ViseTube v1.1 tidak mengimplementasikan signature deciphering dan tidak mendekripsi parameter throttling `n`, karena itu terlalu besar dan rapuh, dan extractor sendiri memakai JavaScript player, poToken, dan SABR untuk itu. Akibatnya, banyak video tidak bisa diputar meski metadata-nya tampil. Field `streamUrl` diekspos di model `Video` dan diuji lewat test parsing. Halaman detail menampilkan penjelasan jujur bila stream langsung tersedia atau bila video hanya tersedia dalam format terenkripsi.
 
-<details>
-<summary><b>Was this made with AI?</b></summary>
+Pemutaran video belum diimplementasikan. Tidak ada dependensi `video_player`. Area player tetap placeholder. Komentar dan detail channel dari sumber Live belum diimplementasikan. Komentar yang tampil masih data contoh, dan halaman detail channel belum ada.
 
-Yes, in large part. ViseTube is one person's project, and most of its own code (the phone
-interface, the player and the network work) was written with AI coding assistants (Claude and
-Codex); the commit trailers say so. The maintainer directs and reviews that work and uses the app
-daily. Each [release record](docs/releases/) lists what was checked on a real phone, what only in
-automated tests, and what is still open. The engine underneath is SmartTube's, written by
-@yuliskov and its contributors over several years.
+### Atribusi dan risiko
 
-</details>
+Pendekatan Innertube di ViseTube mengikuti NewPipe Extractor, yang berlisensi GPLv3, dan ViseTube bukan afiliasi NewPipe atau YouTube. YouTube bisa mengubah struktur JSON, memutar versi client, atau memblokir akses anonim kapan saja, dan bila itu terjadi sumber Live akan gagal dan aplikasi jatuh ke mode contoh. Sesuai peringatan di README NewPipe, NewPipe tidak tersedia di Play Store, dan aplikasi yang mengaku NewPipe di sana bukan dari tim NewPipe. ViseTube tidak boleh dipasarkan sebagai NewPipe atau sebagai YouTube.
 
-<details>
-<summary><b>Why no donations?</b></summary>
+## Cara setup API resmi
 
-ViseTube doesn't take donations. SmartTube did the heavy lifting, so if you want to give
-something back, [support SmartTube](https://github.com/yuliskov/SmartTube#donation).
+Langkah setup API resmi:
 
-</details>
+1. Buka Google Cloud Console dan buat atau pilih sebuah project.
+2. Aktifkan YouTube Data API v3 untuk project tersebut.
+3. Buat API key di bagian Credentials. Batasi key hanya untuk YouTube Data API v3 dan, bila memungkinkan, batasi pemakaiannya.
+4. Jangan pernah menulis API key ke dalam kode, file `.env`, atau repo. Key hanya diberikan saat build atau run lewat define berikut.
+5. Jalankan aplikasi dengan define:
 
-<details>
-<summary><b>A video won't play. What now?</b></summary>
+```sh
+flutter run --dart-define=YOUTUBE_API_KEY=KEY_ANDA
+```
 
-YouTube sometimes refuses a video or an account. ViseTube retries through other routes, but not
-every video comes back. If one keeps failing, [open an issue](https://github.com/Rafigibran/visetube/issues/new/choose)
-with the video link and your ViseTube version.
+Untuk build web:
 
-</details>
+```sh
+flutter build web --release --dart-define=YOUTUBE_API_KEY=KEY_ANDA
+```
 
-## Built on SmartTube
+Dengan define tersebut, sumber resmi dipakai lebih dulu dan sumber gaya NewPipe tidak dipakai kecuali sumber resmi gagal. Tanpa define, sumber gaya NewPipe dipakai lebih dulu dan data contoh hanya muncul bila sumber Live gagal.
 
-| Project | By | Used for |
-|:--|:--|:--|
-| [SmartTube](https://github.com/yuliskov/SmartTube) | [@yuliskov](https://github.com/yuliskov) and contributors | The engine, accounts and integrations: everything under the hood |
-| [SponsorBlock](https://sponsor.ajay.app) · [DeArrow](https://dearrow.ajay.app) | Ajay Ramachandran and contributors | Segment and title data (CC BY-NC-SA 4.0) |
-| [Return YouTube Dislike](https://returnyoutubedislike.com) | RYD contributors | Dislike counts |
-| [androidx Media3](https://developer.android.com/media/media3) | Google (Apache-2.0) | Playback |
+## Endpoint resmi yang dipakai
 
-Full notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-SmartTube's original README is kept at [docs/UPSTREAM_README_SmartTube.md](docs/UPSTREAM_README_SmartTube.md).
+Bila mode API resmi aktif, `YoutubeDataApiSource` memakai endpoint berikut:
 
-## Building and contributing
+1. `GET https://www.googleapis.com/youtube/v3/search`, dengan field `part=snippet`, `type=video`, `maxResults`, dan `q` untuk kata kunci. Respons dipakai untuk mengambil `id.videoId`, `snippet.title`, `snippet.channelTitle`, `snippet.description`, dan `snippet.publishedAt`.
+2. `GET https://www.googleapis.com/youtube/v3/videos`, dengan field `part=snippet,statistics,contentDetails` dan `id` berupa daftar id dari langkah search. Respons dipakai untuk mengambil `statistics.viewCount`, `statistics.likeCount`, dan `contentDetails.duration` dalam format ISO8601.
 
-Issues and pull requests are welcome. Build instructions are in [docs/BUILDING.md](docs/BUILDING.md).
-The [changelog](CHANGELOG.md) covers every release, with a
-[Spanish edition](CHANGELOG.es.md) for the testers.
+Penanganan error ada di `YoutubeDataApiException`. Status bukan 200 menghasilkan pesan yang menyebut status, API key, dan kuota. Status 403 ditandai sebagai kemungkinan kuota habis lewat `isQuotaExceeded`. Bila API key kosong, sumber resmi melempar error yang meminta key lewat define, dan tidak pernah memakai key hardcode.
 
-## License
+## Mode contoh
 
-[MIT](LICENSE), the same as SmartTube. © yuliskov (SmartTube) and ViseTube contributors.
+Mode contoh tidak memakai jaringan. Filter chip di Beranda memfilter data contoh berdasarkan kategori. Tab Cari memfilter data contoh berdasarkan judul dan nama channel. Tab Buat menambahkan video hanya ke daftar Video Saya di memori sesi. Tab Anda menampilkan profil, statistik contoh, riwayat contoh, dan toggle notifikasi lokal. Mode contoh adalah fallback otomatis, bukan mode yang dipilih manual, dan label Contoh di Beranda menandai bila fallback sudah terjadi.
 
-## Star history
+## Batasan yang jujur
 
-<a href="https://www.star-history.com/#Rafigibran/visetube&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Rafigibran/visetube&type=Date&theme=dark">
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=Rafigibran/visetube&type=Date">
-    <img alt="ViseTube's GitHub stars over time" src="https://api.star-history.com/svg?repos=Rafigibran/visetube&type=Date" width="100%">
-  </picture>
-</a>
-
----
-
-*ViseTube is an independent, unofficial project. It is not affiliated with, funded, authorized or
-endorsed by Google LLC, YouTube, or SmartTube's developer, and it hosts no content. Save only what
-the law and the platform's terms allow you to. YouTube, Android and Google are trademarks of Google LLC.*
+1. Tidak ada pemutaran video nyata. Area player adalah placeholder gradasi dengan tombol putar dan jeda visual. `streamUrl` hanya diekspos dari respons player untuk format tanpa cipher, dan tidak dipakai untuk memutar video. Video yang hanya punya format `signatureCipher` tidak bisa diputar.
+2. Tidak ada login, tidak ada upload ke server, dan tidak ada iklan.
+3. Thumbnail memakai gambar jaringan dari URL API bila tersedia, dengan fallback ke blok gradasi warna dan ikon play bila gambar gagal dimuat. Avatar memakai lingkaran berisi inisial, bukan foto orang.
+4. Komentar dari sumber Live belum diimplementasikan. Komentar yang tampil adalah data contoh. Detail channel dari sumber Live belum diimplementasikan.
+5. Sumber Live belum terverifikasi di HP. Test yang lolos memakai fixture JSON buatan dan MockClient, bukan respons YouTube nyata. YouTube bisa mengubah atau memblokir pendekatan ini kapan saja.
+6. APK tidak dibuat di VM ini. APK dibuat lewat CI dari source ini.
+
+## Menjalankan test dan build
+
+```sh
+flutter analyze
+flutter test
+flutter build web --release
+```
