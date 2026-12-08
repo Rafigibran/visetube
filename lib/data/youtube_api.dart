@@ -193,14 +193,21 @@ class ApiClient implements VideoDataSource {
 
   static String get modeLabel => usesOfficialApi
       ? 'YouTube Data API v3 resmi'
-      : 'Live gaya NewPipe (Innertube WEB)';
+      : 'Live gaya NewPipe (Innertube)';
 
   final VideoDataSource _primary;
   final VideoDataSource _fallback;
   bool _usedFallback = false;
+  Object? _lastError;
 
   bool get usedFallback => _usedFallback;
   bool get usesFallback => _usedFallback;
+
+  /// Error terakhir dari sumber utama, bila ada. Tidak pernah
+  /// ditelan diam-diam: layar memakainya untuk menampilkan alasan
+  /// kegagalan Live dan tombol Coba lagi.
+  Object? get lastError => _lastError;
+  String? get lastErrorMessage => _lastError?.toString();
 
   String get lastModeLabel => _usedFallback ? 'Data contoh lokal' : modeLabel;
 
@@ -209,8 +216,11 @@ class ApiClient implements VideoDataSource {
 
   Future<T> _run<T>(Future<T> Function(VideoDataSource source) action) async {
     try {
-      return await action(_primary);
-    } catch (_) {
+      final result = await action(_primary);
+      _lastError = null;
+      return result;
+    } catch (error) {
+      _lastError = error;
       _usedFallback = true;
       return action(_fallback);
     }

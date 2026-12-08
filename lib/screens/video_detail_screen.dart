@@ -10,10 +10,20 @@ import '../widgets/video_player_widget.dart';
 enum _Vote { none, like, dislike }
 
 class VideoDetailScreen extends StatefulWidget {
-  const VideoDetailScreen({super.key, required this.video, this.apiClient});
+  const VideoDetailScreen({
+    super.key,
+    required this.video,
+    this.apiClient,
+    this.upNextVideos,
+  });
 
   final Video video;
   final ApiClient? apiClient;
+
+  /// Daftar Up Next dari sumber yang sama dengan video ini (feed
+  /// Live bila dibuka dari feed Live). Bila null, dipakai data
+  /// contoh, seperti sebelumnya.
+  final List<Video>? upNextVideos;
 
   @override
   State<VideoDetailScreen> createState() => _VideoDetailScreenState();
@@ -52,6 +62,13 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
       }
       setState(() {
         _detailVideo = detail;
+        // Bila detail tidak didapat dan sumber utama mencatat error,
+        // tampilkan error itu, jangan diam-diam berpura-pura tidak
+        // ada masalah (ApiClient jatuh ke data contoh yang untuk
+        // id Live mengembalikan null).
+        if (detail == null) {
+          _detailError = client.lastErrorMessage;
+        }
         _loadingDetail = false;
       });
     } catch (error) {
@@ -75,8 +92,11 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
   void _openVideo(Video video) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (context) =>
-            VideoDetailScreen(video: video, apiClient: widget.apiClient),
+        builder: (context) => VideoDetailScreen(
+          video: video,
+          apiClient: widget.apiClient,
+          upNextVideos: widget.upNextVideos,
+        ),
       ),
     );
   }
@@ -109,7 +129,10 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
   Widget build(BuildContext context) {
     final video = widget.video;
     final channel = channelForVideo(video);
-    final upNext = sampleVideos.where((item) => item.id != video.id).toList();
+    final passedUpNext = widget.upNextVideos;
+    final upNext = (passedUpNext != null && passedUpNext.isNotEmpty)
+        ? passedUpNext.where((item) => item.id != video.id).toList()
+        : sampleVideos.where((item) => item.id != video.id).toList();
     return Scaffold(
       appBar: AppBar(
         title: const ViseTubeWordmark(fontSize: 17),

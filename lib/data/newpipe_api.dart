@@ -32,6 +32,39 @@ class InnertubeClient {
   static const String androidClientVersion = '20.10.38';
   static const String androidPlatform = 'MOBILE';
 
+  /// Client VISIONOS (YouTube untuk visionOS), seperti yang dipakai
+  /// NewPipeExtractor untuk mengambil stream: nilainya dari
+  /// ClientsConstants.java (VISIONOS_CLIENT_ID/NAME/VERSION,
+  /// VISIONOS_DEVICE_MODEL, VISIONOS_VERSION). Client ini BUKAN
+  /// dipakai extractor untuk search/browse, hanya untuk player, dan
+  /// hanya memberi format adaptive + manifest HLS, bukan progresif.
+  static const String visionOsClientName = 'VISIONOS';
+  static const String visionOsClientNameId = '101';
+  static const String visionOsClientVersion = '1.04';
+  static const String visionOsDeviceModel = 'RealityDevice17,1';
+  static const String visionOsOsVersion = '26.6.0.23O770';
+  static const String gapisBaseUrl =
+      'https://youtubei.googleapis.com/youtubei/v1/';
+
+  /// User-Agent VISIONOS, mengikuti getVisionOsUserAgent di
+  /// YoutubeParsingHelper.java: nama paket + versi client, model
+  /// perangkat, versi visionOS, dan kode negara.
+  static String visionOsUserAgent([String countryCode = 'GB']) {
+    return 'com.google.visionos.youtube/1.04(RealityDevice17,1; '
+        'U; CPU visionOS 26_6_0 like Mac OS X; $countryCode)';
+  }
+
+  /// Header untuk request VISIONOS: User-Agent visionOS dan
+  /// X-Goog-Api-Format-Version 2, seperti di YoutubeStreamHelper.java
+  /// (getVisionOsPlayerResponse). Tidak ada Cookie consent di sini.
+  static Map<String, String> visionOsHeaders() {
+    return <String, String>{
+      'Content-Type': 'application/json',
+      'User-Agent': visionOsUserAgent(),
+      'X-Goog-Api-Format-Version': '2',
+    };
+  }
+
   final http.Client _client;
   final String? _overrideVersion;
   final Duration _timeout;
@@ -71,9 +104,150 @@ class InnertubeClient {
         }
       }
     } catch (_) {
-      // Fall through to the hardcoded fallback below.
+      // Lanjut ke fallback halaman HTML di bawah.
+    }
+    // Fallback seperti extractor: halaman hasil search HTML, yang
+    // membawa versi client di serviceTrackingParams dan regex.
+    // (YoutubeParsingHelper.extractClientVersionFromHtmlSearchResultsPage)
+    try {
+      final htmlVersion = await _extractClientVersionFromHtml();
+      if (htmlVersion != null && htmlVersion.isNotEmpty) {
+        return htmlVersion;
+      }
+    } catch (_) {
+      // Lanjut ke hardcoded fallback di bawah.
     }
     return fallbackClientVersion;
+  }
+
+  /// Ekstraksi versi client WEB dari halaman search HTML.
+  ///
+  /// Urutan mengikuti extractor: serviceTrackingParams service CSI
+  /// key cver, lalu ECATCHER key client.version, lalu regex
+  /// INNERTUBE_CONTEXT_CLIENT_VERSION. Mengembalikan null bila
+  /// tidak ada yang cocok, agar pemanggil jatuh ke hardcoded.
+  Future<String?> _extractClientVersionFromHtml() async {
+    final response = await _client
+        .get(
+          Uri.parse('https://www.youtube.com/results?search_query=&ucbcb=1'),
+          headers: <String, String>{'Cookie': 'SOCS=CAE='},
+        )
+        .timeout(_timeout);
+    if (response.statusCode != 200) {
+      return null;
+    }
+    final body = response.body;
+    final initialData = _initialDataFromHtml(body);
+    if (initialData != null) {
+      final version = _versionFromServiceTrackingParams(initialData);
+      if (version != null) {
+        return version;
+      }
+    }
+    for (final pattern in <RegExp>[
+      RegExp(r'INNERTUBE_CONTEXT_CLIENT_VERSION":"([0-9.]+)"'),
+      RegExp(r'innertube_context_client_version":"([0-9.]+)"'),
+      RegExp(r'client\.version=([0-9.]+)'),
+    ]) {
+      final match = pattern.firstMatch(body);
+      final candidate = match?.group(1);
+      if (candidate != null && _looksLikeClientVersion(candidate)) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  static bool _looksLikeClientVersion(String value) {
+    return RegExp(r'^\d+\.\d+(\.\d+){0,2}$').hasMatch(value);
+  }
+
+  /// Mengambil objek ytInitialData dari HTML dengan memindai kurung
+  /// kurawal yang seimbang dari penanda pertama. Mengembalikan null
+  /// bila penanda atau JSON-nya tidak ditemukan / tidak bisa di-parse.
+  static Map<String, dynamic>? _initialDataFromHtml(String html) {
+    const marker = 'ytInitialData';
+    final markerIndex = html.indexOf(marker);
+    if (markerIndex < 0) {
+      return null;
+    }
+    final openIndex = html.indexOf('{', markerIndex);
+    if (openIndex < 0) {
+      return null;
+    }
+    var depth = 0;
+    String? stringQuote;
+    var escaped = false;
+    for (var i = openIndex; i < html.length; i++) {
+      final char = html[i];
+      if (stringQuote != null) {
+        if (escaped) {
+          escaped = false;
+        } else if (char == '\\') {
+          escaped = true;
+        } else if (char == stringQuote) {
+          stringQuote = null;
+        }
+        continue;
+      }
+      if (char == '"' || char == "'") {
+        stringQuote = char;
+      } else if (char == '{') {
+        depth++;
+      } else if (char == '}') {
+        depth--;
+        if (depth == 0) {
+          try {
+            final decoded = jsonDecode(html.substring(openIndex, i + 1));
+            if (decoded is Map<String, dynamic>) {
+              return decoded;
+            }
+          } catch (_) {
+            return null;
+          }
+          return null;
+        }
+      }
+    }
+    return null;
+  }
+
+  static String? _versionFromServiceTrackingParams(
+    Map<String, dynamic> initialData,
+  ) {
+    final responseContext = initialData['responseContext'];
+    if (responseContext is! Map<String, dynamic>) {
+      return null;
+    }
+    final params = responseContext['serviceTrackingParams'];
+    if (params is! List) {
+      return null;
+    }
+    String? find(String service, String key) {
+      for (final entry in params) {
+        if (entry is! Map<String, dynamic>) {
+          continue;
+        }
+        if (entry['service'] != service) {
+          continue;
+        }
+        final entries = entry['params'];
+        if (entries is! List) {
+          continue;
+        }
+        for (final param in entries) {
+          if (param is Map<String, dynamic> && param['key'] == key) {
+            final value = param['value'];
+            if (value is String && _looksLikeClientVersion(value)) {
+              return value;
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    return find('CSI', 'cver') ?? find('ECATCHER', 'client.version');
   }
 
   static String? _versionFromSwJsData(String body) {
@@ -151,18 +325,34 @@ class InnertubeClient {
     required String clientVersion,
     required String clientNameId,
     required bool includeConsentCookie,
+    String? baseUrl,
+    Map<String, String>? queryParameters,
+    Map<String, String>? headersOverride,
   }) async {
-    final uri = Uri.parse('$baseUrl$endpoint?prettyPrint=false');
+    final query = <String, String>{'prettyPrint': 'false'};
+    if (queryParameters != null) {
+      query.addAll(queryParameters);
+    }
+    final base = Uri.parse(baseUrl ?? InnertubeClient.baseUrl);
+    final uri = base.replace(
+      pathSegments: <String>[
+        ...base.pathSegments.where((segment) => segment.isNotEmpty),
+        endpoint,
+      ],
+      queryParameters: query,
+    );
     http.Response response;
     try {
       response = await _client
           .post(
             uri,
-            headers: clientHeadersFor(
-              version: clientVersion,
-              clientNameId: clientNameId,
-              includeConsentCookie: includeConsentCookie,
-            ),
+            headers:
+                headersOverride ??
+                clientHeadersFor(
+                  version: clientVersion,
+                  clientNameId: clientNameId,
+                  includeConsentCookie: includeConsentCookie,
+                ),
             body: jsonEncode(body),
           )
           .timeout(_timeout);
@@ -174,6 +364,68 @@ class InnertubeClient {
       );
     }
     return _decodeResponse(response);
+  }
+
+  /// Mengambil `visitorData` dari endpoint `visitor_id`, mengikuti
+  /// YoutubeParsingHelper.getVisitorDataFromInnertube: POST body
+  /// context client yang sama, lalu baca
+  /// `responseContext.visitorData`. Mengembalikan null bila gagal
+  /// apa pun, agar pemanggil bisa tetap mencoba player tanpa
+  /// visitorData (terbukti masih bekerja untuk VISIONOS dari VM
+  /// pada 2026-12-08), bukan gagal total.
+  Future<String?> fetchVisitorData({
+    required String clientName,
+    required String clientVersion,
+    required Map<String, String> headers,
+    Map<String, dynamic>? clientExtras,
+    String? baseUrl,
+  }) async {
+    final client = <String, dynamic>{
+      'clientName': clientName,
+      'clientVersion': clientVersion,
+      'hl': 'en-GB',
+      'gl': 'GB',
+      'utcOffsetMinutes': 0,
+    };
+    if (clientExtras != null) {
+      client.addAll(clientExtras);
+    }
+    final body = <String, dynamic>{
+      'context': <String, dynamic>{
+        'client': client,
+        'request': <String, dynamic>{
+          'internalExperimentFlags': <dynamic>[],
+          'useSsl': true,
+        },
+        'user': <String, dynamic>{'lockedSafetyMode': false},
+      },
+    };
+    try {
+      final uri = Uri.parse(
+        '${baseUrl ?? InnertubeClient.baseUrl}visitor_id?prettyPrint=false',
+      );
+      final response = await _client
+          .post(uri, headers: headers, body: jsonEncode(body))
+          .timeout(_timeout);
+      if (response.statusCode != 200) {
+        return null;
+      }
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) {
+        return null;
+      }
+      final responseContext = decoded['responseContext'];
+      if (responseContext is! Map<String, dynamic>) {
+        return null;
+      }
+      final visitorData = responseContext['visitorData'];
+      if (visitorData is String && visitorData.isNotEmpty) {
+        return visitorData;
+      }
+    } catch (_) {
+      return null;
+    }
+    return null;
   }
 
   Map<String, dynamic> _decodeResponse(http.Response response) {
@@ -761,6 +1013,66 @@ String _randomCpn() {
   return buffer.toString();
 }
 
+/// Nonce pemutaran konten 16 karakter (cpn), alfabet yang sama
+/// seperti yang dipakai extractor untuk generateContentPlaybackNonce.
+String newContentPlaybackNonce() => _randomCpn();
+
+/// Parameter `t` untuk request player VISIONOS: string acak 12
+/// karakter dari alfabet yang sama, mengikuti
+/// YoutubeParsingHelper.generateTParameter.
+String generateTParameter() {
+  const alphabet =
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  final random = math.Random.secure();
+  final buffer = StringBuffer();
+  for (var i = 0; i < 12; i++) {
+    buffer.write(alphabet[random.nextInt(alphabet.length)]);
+  }
+  return buffer.toString();
+}
+
+/// Body request player client VISIONOS, mengikuti
+/// YoutubeParsingHelper.prepareJsonBuilder +
+/// YoutubeStreamHelper.getVisionOsPlayerResponse: field client
+/// lengkap dengan device, clientScreen WATCH, visitorData bila ada,
+/// tanpa originalUrl dan tanpa playbackContext. cpn wajib.
+Map<String, dynamic> buildVisionOsPlayerBody({
+  required String? visitorData,
+  required String videoId,
+  required String cpn,
+}) {
+  final client = <String, dynamic>{
+    'clientName': InnertubeClient.visionOsClientName,
+    'clientVersion': InnertubeClient.visionOsClientVersion,
+    'clientScreen': 'WATCH',
+    'platform': InnertubeClient.androidPlatform,
+    'deviceMake': 'Apple',
+    'deviceModel': InnertubeClient.visionOsDeviceModel,
+    'osName': 'visionOS',
+    'osVersion': InnertubeClient.visionOsOsVersion,
+    'hl': 'en-GB',
+    'gl': 'GB',
+    'utcOffsetMinutes': 0,
+  };
+  if (visitorData != null && visitorData.isNotEmpty) {
+    client['visitorData'] = visitorData;
+  }
+  return <String, dynamic>{
+    'context': <String, dynamic>{
+      'client': client,
+      'request': <String, dynamic>{
+        'internalExperimentFlags': <dynamic>[],
+        'useSsl': true,
+      },
+      'user': <String, dynamic>{'lockedSafetyMode': false},
+    },
+    'videoId': videoId,
+    'cpn': cpn,
+    'contentCheckOk': true,
+    'racyCheckOk': true,
+  };
+}
+
 Map<String, dynamic> buildInnertubeRequestBody({
   required String clientVersion,
   String clientName = InnertubeClient.clientName,
@@ -817,6 +1129,10 @@ Map<String, dynamic> buildInnertubeRequestBody({
   return body;
 }
 
+/// Jenis client dalam rantai percobaan player. Setiap jenis
+/// memakai URL dasar, header, dan bentuk body-nya sendiri.
+enum InnertubePlayerClientKind { android, visionOs, web }
+
 /// Satu percobaan client untuk endpoint player.
 ///
 /// Setiap percobaan membawa context dan header client-nya sendiri,
@@ -828,19 +1144,38 @@ class InnertubePlayerAttempt {
     required this.clientNameId,
     required this.platform,
     required this.includeConsentCookie,
+    required this.kind,
     this.clientVersion,
   });
 
   /// Client ANDROID dengan versi yang dipin. Versi yang basi ditandai
   /// oleh respons HTTP 400 dari YouTube; kegagalan itu memicu fallback,
   /// bukan crash, dan versi harus diperbarui bila 400 terjadi terus.
+  ///
+  /// Client ANDROID tidak ada di NewPipeExtractor versi yang dipelajari
+  /// (ClientsConstants.java hanya mendefinisikan WEB, WEB_REMIX, dan
+  /// VISIONOS); client ini ditambahkan karena terbukti live memberi
+  /// format progresif ber-URL langsung, dan disebut apa adanya di README.
   factory InnertubePlayerAttempt.android() {
     return const InnertubePlayerAttempt(
       clientName: InnertubeClient.androidClientName,
       clientNameId: InnertubeClient.androidClientNameId,
       platform: InnertubeClient.androidPlatform,
       includeConsentCookie: false,
+      kind: InnertubePlayerClientKind.android,
       clientVersion: InnertubeClient.androidClientVersion,
+    );
+  }
+
+  /// Client VISIONOS, mengikuti InnertubeClientRequestInfo.ofVisionOsClient
+  /// dan YoutubeStreamHelper.getVisionOsPlayerResponse.
+  factory InnertubePlayerAttempt.visionOs() {
+    return const InnertubePlayerAttempt(
+      clientName: InnertubeClient.visionOsClientName,
+      clientNameId: InnertubeClient.visionOsClientNameId,
+      platform: InnertubeClient.androidPlatform,
+      includeConsentCookie: false,
+      kind: InnertubePlayerClientKind.visionOs,
     );
   }
 
@@ -852,6 +1187,7 @@ class InnertubePlayerAttempt {
       clientNameId: InnertubeClient.clientNameId,
       platform: 'DESKTOP',
       includeConsentCookie: true,
+      kind: InnertubePlayerClientKind.web,
     );
   }
 
@@ -859,6 +1195,7 @@ class InnertubePlayerAttempt {
   final String clientNameId;
   final String platform;
   final bool includeConsentCookie;
+  final InnertubePlayerClientKind kind;
   final String? clientVersion;
 }
 
@@ -867,11 +1204,14 @@ class InnertubePlayerAttempt {
 ///
 /// Urutan berdasarkan bukti live 2026-12-08 untuk video yang sama
 /// (dQw4w9WgXcQ): ANDROID 20.10.38 mengembalikan status OK dengan
-/// itag 18 ber-URL langsung yang lolos probe Range 206, sedangkan WEB
-/// mengembalikan UNPLAYABLE tanpa streamingData. WEB tetap dicoba
-/// sebagai fallback. Client lain tidak ditambahkan tanpa bukti live
-/// yang sama. Layanan ini tidak menyalin kode NewPipe; hanya pola
-/// rantai client dan pemisahan service/extractor/info yang ditiru.
+/// itag 18 ber-URL langsung yang lolos probe Range 206; VISIONOS
+/// mengembalikan status OK dengan 27 format adaptive + manifest HLS
+/// yang lolos GET 200; WEB mengembalikan UNPLAYABLE tanpa
+/// streamingData, bahkan dengan visitorData. WEB tetap dicoba
+/// terakhir sebagai metadata. Client lain tidak ditambahkan tanpa
+/// bukti live yang sama. Layanan ini tidak menyalin kode NewPipe;
+/// hanya pola rantai client dan pemisahan service/extractor/info
+/// yang ditiru.
 class YoutubeStreamingService {
   YoutubeStreamingService(this._innertube);
 
@@ -880,28 +1220,34 @@ class YoutubeStreamingService {
   Future<Video> fetchVideoDetail(String videoId) async {
     final attempts = <InnertubePlayerAttempt>[
       InnertubePlayerAttempt.android(),
+      InnertubePlayerAttempt.visionOs(),
       InnertubePlayerAttempt.web(),
     ];
     Video? lastParsed;
     Object? lastError;
     for (final attempt in attempts) {
       try {
-        final version =
-            attempt.clientVersion ?? await _innertube.clientVersion();
-        final json = await _innertube.postJsonForClient(
-          'player',
-          buildInnertubeRequestBody(
+        final Video parsed;
+        if (attempt.kind == InnertubePlayerClientKind.visionOs) {
+          parsed = await _fetchVisionOs(videoId);
+        } else {
+          final version =
+              attempt.clientVersion ?? await _innertube.clientVersion();
+          final json = await _innertube.postJsonForClient(
+            'player',
+            buildInnertubeRequestBody(
+              clientVersion: version,
+              clientName: attempt.clientName,
+              platform: attempt.platform,
+              videoId: videoId,
+              forPlayer: true,
+            ),
             clientVersion: version,
-            clientName: attempt.clientName,
-            platform: attempt.platform,
-            videoId: videoId,
-            forPlayer: true,
-          ),
-          clientVersion: version,
-          clientNameId: attempt.clientNameId,
-          includeConsentCookie: attempt.includeConsentCookie,
-        );
-        final parsed = parsePlayerResponse(json, videoId);
+            clientNameId: attempt.clientNameId,
+            includeConsentCookie: attempt.includeConsentCookie,
+          );
+          parsed = parsePlayerResponse(json, videoId);
+        }
         if (parsed.hasStreamUrl) {
           return parsed;
         }
@@ -926,6 +1272,46 @@ class YoutubeStreamingService {
       'Detail video tidak bisa dimuat dari YouTube.',
     );
   }
+
+  /// Percobaan player VISIONOS, mengikuti
+  /// YoutubeStreamHelper.getVisionOsPlayerResponse: visitorData
+  /// diambil dulu dari endpoint visitor_id (null bila gagal, tetap
+  /// dilanjutkan karena terbukti bekerja tanpa visitorData dari VM),
+  /// lalu POST ke URL gapis dengan parameter t dan id, header
+  /// User-Agent visionOS + X-Goog-Api-Format-Version 2.
+  Future<Video> _fetchVisionOs(String videoId) async {
+    final visitorData = await _innertube.fetchVisitorData(
+      clientName: InnertubeClient.visionOsClientName,
+      clientVersion: InnertubeClient.visionOsClientVersion,
+      headers: InnertubeClient.visionOsHeaders(),
+      clientExtras: <String, dynamic>{
+        'clientScreen': 'WATCH',
+        'platform': InnertubeClient.androidPlatform,
+        'deviceMake': 'Apple',
+        'deviceModel': InnertubeClient.visionOsDeviceModel,
+        'osName': 'visionOS',
+        'osVersion': InnertubeClient.visionOsOsVersion,
+      },
+    );
+    final json = await _innertube.postJsonForClient(
+      'player',
+      buildVisionOsPlayerBody(
+        visitorData: visitorData,
+        videoId: videoId,
+        cpn: newContentPlaybackNonce(),
+      ),
+      clientVersion: InnertubeClient.visionOsClientVersion,
+      clientNameId: InnertubeClient.visionOsClientNameId,
+      includeConsentCookie: false,
+      baseUrl: InnertubeClient.gapisBaseUrl,
+      queryParameters: <String, String>{
+        't': generateTParameter(),
+        'id': videoId,
+      },
+      headersOverride: InnertubeClient.visionOsHeaders(),
+    );
+    return parsePlayerResponse(json, videoId);
+  }
 }
 
 class NewPipeStyleDataSource implements VideoDataSource {
@@ -940,7 +1326,17 @@ class NewPipeStyleDataSource implements VideoDataSource {
     _streamingService = streamingService ?? YoutubeStreamingService(_innertube);
   }
 
-  static const String trendingBrowseId = 'FEtrending';
+  /// Query search untuk feed Beranda. Endpoint browse FEtrending
+  /// TERBUKTI mengembalikan HTTP 400 INVALID_ARGUMENT dari VM pada
+  /// 2026-12-08 untuk semua varian yang dicoba (tanpa params, dengan
+  /// params VIDEOS_TAB_PARAMS dari YoutubeTrendingExtractor, dengan
+  /// visitorData, versi hardcoded, maupun client ANDROID), jadi feed
+  /// TIDAK boleh memakai browse. Search WEB dengan query nyata
+  /// terbukti mengembalikan video, jadi feed memakai search.
+  static const Map<String, String> feedSearchQueries = <String, String>{
+    'Semua': 'trending',
+    'Baru diupload': 'video terbaru',
+  };
 
   final InnertubeClient _innertube;
   late final YoutubeStreamingService _streamingService;
@@ -972,18 +1368,9 @@ class NewPipeStyleDataSource implements VideoDataSource {
     return page;
   }
 
-  Future<NewPipePage> _browsePage() async {
-    final json = await _post(
-      'browse',
-      (version) => buildInnertubeRequestBody(
-        clientVersion: version,
-        browseId: trendingBrowseId,
-      ),
-    );
-    final page = collectInnertubeItems(json);
-    _lastContinuationToken = page.continuationToken;
-    _lastContinuationKind = 'browse';
-    return page;
+  Future<NewPipePage> _feedPage(String category) async {
+    final query = feedSearchQueries[category] ?? category;
+    return _searchPage(query);
   }
 
   @override
@@ -998,7 +1385,7 @@ class NewPipeStyleDataSource implements VideoDataSource {
     }
     if (normalizedCategory == 'Semua' ||
         normalizedCategory == 'Baru diupload') {
-      final page = await _browsePage();
+      final page = await _feedPage(normalizedCategory);
       return page.videos;
     }
     final page = await _searchPage(normalizedCategory);
@@ -1013,9 +1400,11 @@ class NewPipeStyleDataSource implements VideoDataSource {
 
   @override
   Future<List<ShortItem>> fetchShorts({String? query}) async {
+    // Shorts juga memakai search WEB, bukan browse: browse FEtrending
+    // terbukti 400, dan search mengembalikan reelItemRenderer.
     final page = (query != null && query.trim().isNotEmpty)
         ? await _searchPage(query)
-        : await _browsePage();
+        : await _searchPage('shorts');
     return page.shorts;
   }
 
@@ -1026,8 +1415,11 @@ class NewPipeStyleDataSource implements VideoDataSource {
 
   @override
   Future<List<Video>> fetchContinuation(String token, {String? kind}) async {
-    final endpointKind = kind ?? _lastContinuationKind ?? 'search';
-    final endpoint = endpointKind == 'browse' ? 'browse' : 'search';
+    // Semua continuation di ViseTube berasal dari respons search,
+    // jadi endpoint-nya selalu search. Parameter kind dipertahankan
+    // untuk kompatibilitas pemanggil lama; nilainya tidak lagi
+    // memilih endpoint browse yang terbukti mati.
+    const endpoint = 'search';
     final json = await _post(
       endpoint,
       (version) => buildInnertubeRequestBody(
@@ -1037,7 +1429,7 @@ class NewPipeStyleDataSource implements VideoDataSource {
     );
     final parsed = parseInnertubeContinuationBody(jsonEncode(json));
     _lastContinuationToken = parsed.continuationToken;
-    _lastContinuationKind = endpointKind;
+    _lastContinuationKind = 'search';
     return parsed.videos;
   }
 

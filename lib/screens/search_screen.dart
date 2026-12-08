@@ -254,6 +254,9 @@ class _SearchScreenState extends State<SearchScreen> {
                     builder: (context) => VideoDetailScreen(
                       video: video,
                       apiClient: widget.apiClient,
+                      upNextVideos: visibleVideos
+                          .where((item) => item.id != video.id)
+                          .toList(growable: false),
                     ),
                   ),
                 );

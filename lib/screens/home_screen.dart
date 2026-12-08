@@ -25,6 +25,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _loadingMore = false;
   String? _error;
   bool _usedFallback = false;
+  String? _liveError;
   String? _continuationToken;
 
   bool get _isLiveSource => widget.dataSource is ApiClient;
@@ -46,11 +47,18 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _liveError = null;
     });
     try {
       final videos = await _source.fetchVideos(
         category: _isLiveSource ? _selectedCategory : 'Semua',
       );
+      // Tangkap error Live SEBELUM memuat Shorts, karena pemanggilan
+      // Shorts bisa menimpa error terakhir di ApiClient. Banner
+      // fallback di bawah memakai error feed video ini, bukan error
+      // Shorts.
+      final liveError = _apiClient?.lastErrorMessage;
+      final usedFallback = _apiClient?.usedFallback ?? false;
       List<ShortItem> shorts = sampleShorts;
       if (_isLiveSource) {
         try {
@@ -69,7 +77,8 @@ class _HomeScreenState extends State<HomeScreen> {
         _allVideos = videos;
         _shorts = shorts;
         _loading = false;
-        _usedFallback = _apiClient?.usedFallback ?? false;
+        _usedFallback = usedFallback;
+        _liveError = liveError;
         _continuationToken = _apiClient?.lastContinuationToken;
       });
     } catch (error) {
@@ -145,10 +154,16 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openVideo(Video video) {
+    final upNext = _videos
+        .where((item) => item.id != video.id)
+        .toList(growable: false);
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (context) =>
-            VideoDetailScreen(video: video, apiClient: _apiClient),
+        builder: (context) => VideoDetailScreen(
+          video: video,
+          apiClient: _apiClient,
+          upNextVideos: upNext,
+        ),
       ),
     );
   }
@@ -244,42 +259,100 @@ class _HomeScreenState extends State<HomeScreen> {
           if (_isLiveSource)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _usedFallback
-                          ? ViseTubeTheme.chipBackground
-                          : ViseTubeTheme.badgeRed,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      _usedFallback ? 'Contoh' : 'Live',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+              child: _usedFallback
+                  ? Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: ViseTubeTheme.surface,
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _usedFallback
-                          ? 'Sumber Live gagal dimuat, tampil data contoh.'
-                          : 'Sumber: Live gaya NewPipe (Innertube WEB).',
-                      style: const TextStyle(
-                        color: ViseTubeTheme.textSecondary,
-                        fontSize: 12,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: ViseTubeTheme.chipBackground,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: const Text(
+                                  'Contoh',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              const Expanded(
+                                child: Text(
+                                  'Sumber Live gagal dimuat. Yang tampil di bawah ini data contoh, bukan video Live.',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (_liveError != null) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              'Alasan: $_liveError',
+                              style: const TextStyle(
+                                color: ViseTubeTheme.textSecondary,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 8),
+                          FilledButton(
+                            onPressed: _loadVideos,
+                            child: const Text('Coba lagi memuat Live'),
+                          ),
+                        ],
                       ),
+                    )
+                  : Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: ViseTubeTheme.badgeRed,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'Live',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text(
+                            'Sumber: Live gaya NewPipe (search WEB, player ANDROID/VISIONOS).',
+                            style: TextStyle(
+                              color: ViseTubeTheme.textSecondary,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
             ),
           if (shorts.isNotEmpty) ...[
             const Padding(

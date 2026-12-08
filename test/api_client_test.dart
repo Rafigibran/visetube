@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:visetube/data/newpipe_api.dart';
+import 'package:visetube/data/sample_data.dart';
 import 'package:visetube/data/youtube_api.dart';
 import 'package:visetube/models.dart';
 
@@ -7,6 +8,42 @@ class _FailingSource implements VideoDataSource {
   @override
   Future<List<Video>> fetchVideos({String? query, String? category}) {
     throw const YoutubeApiException('Gagal terhubung');
+  }
+
+  @override
+  Future<List<Video>> searchVideos(String query) {
+    throw const YoutubeApiException('Gagal terhubung');
+  }
+
+  @override
+  Future<List<ShortItem>> fetchShorts({String? query}) {
+    throw const YoutubeApiException('Gagal terhubung');
+  }
+
+  @override
+  Future<Video?> fetchVideoDetail(String videoId) {
+    throw const YoutubeApiException('Gagal terhubung');
+  }
+
+  @override
+  Future<List<Video>> fetchContinuation(String token, {String? kind}) {
+    throw const YoutubeApiException('Gagal terhubung');
+  }
+
+  @override
+  String? get lastContinuationToken => null;
+}
+
+class _FlakySource implements VideoDataSource {
+  var _calls = 0;
+
+  @override
+  Future<List<Video>> fetchVideos({String? query, String? category}) async {
+    _calls++;
+    if (_calls == 1) {
+      throw const YoutubeApiException('Gagal terhubung');
+    }
+    return filterVideosByQuery(sampleVideos, query ?? '');
   }
 
   @override
@@ -52,7 +89,7 @@ void main() {
     test('tanpa API key memakai sumber gaya NewPipe sebagai default', () {
       final client = ApiClient(source: const SampleDataSource());
       expect(ApiClient.usesOfficialApi, isFalse);
-      expect(ApiClient.modeLabel, 'Live gaya NewPipe (Innertube WEB)');
+      expect(ApiClient.modeLabel, 'Live gaya NewPipe (Innertube)');
       expect(client.source, isA<SampleDataSource>());
     });
 
@@ -70,6 +107,28 @@ void main() {
       expect(client.usedFallback, isTrue);
       expect(client.lastModeLabel, 'Data contoh lokal');
       expect(result.length, 8);
+    });
+
+    test('error terakhir terekspos dan tidak ditelan', () async {
+      final client = ApiClient(
+        source: _FailingSource(),
+        fallbackSource: const SampleDataSource(),
+      );
+      expect(client.lastError, isNull);
+      await client.fetchVideos();
+      expect(client.lastError, isA<YoutubeApiException>());
+      expect(client.lastErrorMessage, contains('Gagal terhubung'));
+    });
+
+    test('error terakhir dibersihkan bila sumber utama berhasil', () async {
+      final client = ApiClient(
+        source: _FlakySource(),
+        fallbackSource: const SampleDataSource(),
+      );
+      await client.fetchVideos();
+      expect(client.lastErrorMessage, contains('Gagal terhubung'));
+      await client.fetchVideos();
+      expect(client.lastError, isNull);
     });
 
     test('fetchVideos dari sumber contoh mengembalikan 8 video', () async {

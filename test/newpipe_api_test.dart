@@ -491,12 +491,17 @@ void main() {
       );
     });
 
-    test('trending memakai browse FEtrending tanpa params', () async {
-      http.Request? captured;
+    // Test browse lama dihapus alasannya: endpoint browse FEtrending
+    // terbukti mengembalikan HTTP 400 INVALID_ARGUMENT dari VM pada
+    // 2026-12-08 untuk semua varian (dengan/tanpa params, dengan
+    // visitorData), jadi feed tidak lagi memakai browse. Feed
+    // memakai search WEB dengan query, seperti test di bawah ini.
+    test('feed memakai search WEB dengan query trending', () async {
+      final requests = <http.Request>[];
       final mock = MockClient((request) async {
-        captured = request;
+        requests.add(request);
         return http.Response(
-          jsonEncode(_trendingBody()),
+          jsonEncode(_searchBody()),
           200,
           headers: <String, String>{'content-type': 'application/json'},
         );
@@ -507,29 +512,42 @@ void main() {
       );
       final videos = await source.fetchVideos();
       expect(videos.length, 1);
-      final body = jsonDecode(captured!.body) as Map<String, dynamic>;
-      expect(captured!.url.path, contains('/youtubei/v1/browse'));
-      expect(body['browseId'], 'FEtrending');
-      expect(body.containsKey('params'), isFalse);
+      expect(requests.length, 1);
+      expect(requests.first.url.path, contains('/youtubei/v1/search'));
+      final body = jsonDecode(requests.first.body) as Map<String, dynamic>;
+      expect(body['query'], 'trending');
+      expect(body.containsKey('browseId'), isFalse);
+
+      final fresh = await source.fetchVideos(category: 'Baru diupload');
+      expect(fresh.length, 1);
+      expect(requests.length, 2);
+      final secondBody = jsonDecode(requests[1].body) as Map<String, dynamic>;
+      expect(secondBody['query'], 'video terbaru');
     });
 
-    test('fetchContinuation memakai token yang disimpan', () async {
-      final mock = MockClient((request) async {
-        return http.Response(
-          jsonEncode(_continuationBody()),
-          200,
-          headers: <String, String>{'content-type': 'application/json'},
+    test(
+      'fetchContinuation memakai token yang disimpan lewat search',
+      () async {
+        http.Request? captured;
+        final mock = MockClient((request) async {
+          captured = request;
+          return http.Response(
+            jsonEncode(_continuationBody()),
+            200,
+            headers: <String, String>{'content-type': 'application/json'},
+          );
+        });
+        final source = NewPipeStyleDataSource(
+          client: mock,
+          clientVersion: '9.9.9',
         );
-      });
-      final source = NewPipeStyleDataSource(
-        client: mock,
-        clientVersion: '9.9.9',
-      );
-      final videos = await source.fetchContinuation('TOKEN123');
-      expect(videos.length, 1);
-      expect(videos.first.id, 'vidcontoh03');
-      expect(source.lastContinuationToken, 'TOKEN2');
-    });
+        final videos = await source.fetchContinuation('TOKEN123');
+        expect(videos.length, 1);
+        expect(videos.first.id, 'vidcontoh03');
+        expect(source.lastContinuationToken, 'TOKEN2');
+        expect(captured!.url.path, contains('/youtubei/v1/search'));
+      },
+    );
 
     test('fetchVideoDetail memanggil player dan membaca streamUrl', () async {
       final mock = MockClient((request) async {
@@ -639,7 +657,7 @@ void main() {
       expect(await client.clientVersion(), '2.20260101.00.00');
     });
 
-    test('versi fallback dipakai bila sw.js_data gagal', () async {
+    test('versi fallback dipakai bila sw.js_data dan HTML gagal', () async {
       final mock = MockClient((request) async {
         return http.Response('Gagal', 500);
       });
@@ -648,6 +666,54 @@ void main() {
         await client.clientVersion(),
         InnertubeClient.fallbackClientVersion,
       );
+    });
+
+    test(
+      'versi dibaca dari halaman HTML search bila sw.js_data gagal',
+      () async {
+        final initialData = <String, dynamic>{
+          'responseContext': <String, dynamic>{
+            'serviceTrackingParams': <dynamic>[
+              <String, dynamic>{
+                'service': 'CSI',
+                'params': <dynamic>[
+                  <String, dynamic>{'key': 'cver', 'value': '2.20261207.00.00'},
+                ],
+              },
+            ],
+          },
+        };
+        final mock = MockClient((request) async {
+          if (request.url.path.contains('sw.js_data')) {
+            return http.Response('Gagal', 500);
+          }
+          if (request.url.path.contains('results')) {
+            return http.Response(
+              'var ytInitialData = ${jsonEncode(initialData)};',
+              200,
+              headers: <String, String>{'content-type': 'text/html'},
+            );
+          }
+          return http.Response('Gagal', 500);
+        });
+        final client = InnertubeClient(client: mock);
+        expect(await client.clientVersion(), '2.20261207.00.00');
+      },
+    );
+
+    test('versi dibaca dari regex HTML bila ytInitialData tidak ada', () async {
+      final mock = MockClient((request) async {
+        if (request.url.path.contains('sw.js_data')) {
+          return http.Response('Gagal', 500);
+        }
+        return http.Response(
+          '<html>INNERTUBE_CONTEXT_CLIENT_VERSION":"2.20261208.00.00"</html>',
+          200,
+          headers: <String, String>{'content-type': 'text/html'},
+        );
+      });
+      final client = InnertubeClient(client: mock);
+      expect(await client.clientVersion(), '2.20261208.00.00');
     });
   });
 
@@ -835,51 +901,86 @@ void main() {
       expect(client['platform'], 'MOBILE');
     });
 
-    test('fetchVideoDetail fallback ke WEB bila ANDROID UNPLAYABLE', () async {
-      final requests = <http.Request>[];
-      final mock = MockClient((request) async {
-        requests.add(request);
-        final body = jsonDecode(request.body) as Map<String, dynamic>;
-        final clientName =
-            (body['context']['client'] as Map<String, dynamic>)['clientName'];
-        final responseBody = clientName == 'ANDROID'
-            ? _unplayableBody()
-            : _playerBody();
-        return http.Response(
-          jsonEncode(responseBody),
-          200,
-          headers: <String, String>{'content-type': 'application/json'},
-        );
-      });
-      final source = NewPipeStyleDataSource(
-        client: mock,
-        clientVersion: '9.9.9',
-      );
-      final video = await source.fetchVideoDetail('vidcontoh01');
-      expect(video, isNotNull);
-      expect(video!.streamUrl, 'https://example.test/video.mp4');
-      expect(requests.length, 2);
-      final second = requests[1];
-      expect(second.headers['X-YouTube-Client-Name'], '1');
-      expect(second.headers['X-YouTube-Client-Version'], '9.9.9');
-      expect(second.headers['Cookie'], 'SOCS=CAE=');
-      final body = jsonDecode(second.body) as Map<String, dynamic>;
-      expect(
-        (body['context']['client'] as Map<String, dynamic>)['clientName'],
-        'WEB',
-      );
-    });
-
     test(
-      'fetchVideoDetail fallback ke WEB bila ANDROID hanya cipher',
+      'fetchVideoDetail fallback ke WEB bila ANDROID dan VISIONOS UNPLAYABLE',
       () async {
+        final requests = <http.Request>[];
         final mock = MockClient((request) async {
+          requests.add(request);
+          if (request.url.path.contains('visitor_id')) {
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'responseContext': <String, dynamic>{
+                  'visitorData': 'VISITOR123',
+                },
+              }),
+              200,
+              headers: <String, String>{'content-type': 'application/json'},
+            );
+          }
           final body = jsonDecode(request.body) as Map<String, dynamic>;
           final clientName =
               (body['context']['client'] as Map<String, dynamic>)['clientName'];
-          final responseBody = clientName == 'ANDROID'
-              ? _playerBody(ciphered: true)
-              : _playerBody();
+          final responseBody = clientName == 'WEB'
+              ? _playerBody()
+              : _unplayableBody();
+          return http.Response(
+            jsonEncode(responseBody),
+            200,
+            headers: <String, String>{'content-type': 'application/json'},
+          );
+        });
+        final source = NewPipeStyleDataSource(
+          client: mock,
+          clientVersion: '9.9.9',
+        );
+        final video = await source.fetchVideoDetail('vidcontoh01');
+        expect(video, isNotNull);
+        expect(video!.streamUrl, 'https://example.test/video.mp4');
+        final players = requests
+            .where((request) => request.url.path.endsWith('/player'))
+            .toList();
+        expect(players.length, 3);
+        final visionOs = players[1];
+        expect(visionOs.url.host, 'youtubei.googleapis.com');
+        expect(visionOs.url.queryParameters['id'], 'vidcontoh01');
+        expect(visionOs.url.queryParameters.containsKey('t'), isTrue);
+        expect(
+          visionOs.headers['User-Agent'],
+          startsWith('com.google.visionos.youtube/1.04'),
+        );
+        expect(visionOs.headers['X-Goog-Api-Format-Version'], '2');
+        final web = players[2];
+        expect(web.headers['X-YouTube-Client-Name'], '1');
+        expect(web.headers['X-YouTube-Client-Version'], '9.9.9');
+        expect(web.headers['Cookie'], 'SOCS=CAE=');
+        final body = jsonDecode(web.body) as Map<String, dynamic>;
+        expect(
+          (body['context']['client'] as Map<String, dynamic>)['clientName'],
+          'WEB',
+        );
+      },
+    );
+
+    test(
+      'fetchVideoDetail fallback ke WEB bila ANDROID dan VISIONOS hanya cipher',
+      () async {
+        final mock = MockClient((request) async {
+          if (request.url.path.contains('visitor_id')) {
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'responseContext': <String, dynamic>{},
+              }),
+              200,
+              headers: <String, String>{'content-type': 'application/json'},
+            );
+          }
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          final clientName =
+              (body['context']['client'] as Map<String, dynamic>)['clientName'];
+          final responseBody = clientName == 'WEB'
+              ? _playerBody()
+              : _playerBody(ciphered: true);
           return http.Response(
             jsonEncode(responseBody),
             200,
@@ -922,5 +1023,106 @@ void main() {
         );
       },
     );
+  });
+
+  group('client VISIONOS', () {
+    test('buildVisionOsPlayerBody memakai field client extractor', () {
+      final body = buildVisionOsPlayerBody(
+        visitorData: 'VISITOR123',
+        videoId: 'vidcontoh01',
+        cpn: 'cpn0123456789abcd',
+      );
+      final client = body['context']['client'] as Map<String, dynamic>;
+      expect(client['clientName'], 'VISIONOS');
+      expect(client['clientVersion'], '1.04');
+      expect(client['clientScreen'], 'WATCH');
+      expect(client['platform'], 'MOBILE');
+      expect(client['deviceMake'], 'Apple');
+      expect(client['deviceModel'], 'RealityDevice17,1');
+      expect(client['osName'], 'visionOS');
+      expect(client['osVersion'], '26.6.0.23O770');
+      expect(client['visitorData'], 'VISITOR123');
+      expect(client['hl'], 'en-GB');
+      expect(client['gl'], 'GB');
+      expect(body['videoId'], 'vidcontoh01');
+      expect(body['cpn'], 'cpn0123456789abcd');
+      expect(body['contentCheckOk'], isTrue);
+      expect(body['racyCheckOk'], isTrue);
+      expect(body.containsKey('playbackContext'), isFalse);
+      expect(client.containsKey('originalUrl'), isFalse);
+    });
+
+    test('buildVisionOsPlayerBody tanpa visitorData tetap valid', () {
+      final body = buildVisionOsPlayerBody(
+        visitorData: null,
+        videoId: 'vidcontoh01',
+        cpn: 'cpn0123456789abcd',
+      );
+      final client = body['context']['client'] as Map<String, dynamic>;
+      expect(client.containsKey('visitorData'), isFalse);
+    });
+
+    test('user agent VISIONOS dan parameter t berbentuk benar', () {
+      expect(
+        InnertubeClient.visionOsUserAgent(),
+        startsWith('com.google.visionos.youtube/1.04(RealityDevice17,1;'),
+      );
+      final t = generateTParameter();
+      expect(t.length, 12);
+      expect(RegExp(r'^[A-Za-z0-9_-]{12}$').hasMatch(t), isTrue);
+      expect(newContentPlaybackNonce().length, 16);
+    });
+
+    test('fetchVideoDetail memakai HLS VISIONOS bila ANDROID gagal', () async {
+      http.Request? visionOsRequest;
+      final mock = MockClient((request) async {
+        if (request.url.path.contains('visitor_id')) {
+          return http.Response(
+            jsonEncode(<String, dynamic>{
+              'responseContext': <String, dynamic>{'visitorData': 'VISITOR123'},
+            }),
+            200,
+            headers: <String, String>{'content-type': 'application/json'},
+          );
+        }
+        if (request.url.host == 'youtubei.googleapis.com') {
+          visionOsRequest = request;
+          return http.Response(
+            jsonEncode(
+              _playerBodyCustom(
+                adaptiveFormats: <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'itag': 137,
+                    'mimeType': 'video/mp4; codecs="avc1.640028"',
+                    'url': 'https://example.test/video137.mp4',
+                    'bitrate': 8000000,
+                  },
+                ],
+                hlsManifestUrl: 'https://example.test/manifest.m3u8',
+              ),
+            ),
+            200,
+            headers: <String, String>{'content-type': 'application/json'},
+          );
+        }
+        return http.Response(
+          jsonEncode(_unplayableBody()),
+          200,
+          headers: <String, String>{'content-type': 'application/json'},
+        );
+      });
+      final source = NewPipeStyleDataSource(
+        client: mock,
+        clientVersion: '9.9.9',
+      );
+      final video = await source.fetchVideoDetail('vidcontoh01');
+      expect(video, isNotNull);
+      expect(video!.streamUrl, 'https://example.test/manifest.m3u8');
+      expect(visionOsRequest, isNotNull);
+      final body = jsonDecode(visionOsRequest!.body) as Map<String, dynamic>;
+      final client = body['context']['client'] as Map<String, dynamic>;
+      expect(client['visitorData'], 'VISITOR123');
+      expect(client['clientName'], 'VISIONOS');
+    });
   });
 }

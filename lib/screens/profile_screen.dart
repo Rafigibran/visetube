@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app_version.dart';
 import '../data/sample_data.dart';
 import '../data/youtube_api.dart';
 import '../theme.dart';
@@ -139,10 +140,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'ViseTube 1.0.0 adalah aplikasi video original tanpa login dan tanpa iklan. '
+              'ViseTube $kAppVersion adalah aplikasi video original tanpa login dan tanpa iklan. '
               'Mode saat ini: ${ApiClient.modeLabel}. '
               'Semua judul, channel, dan komentar di layar ini adalah data contoh karangan, bukan konten YouTube asli. '
-              'Pemutaran video nyata membutuhkan API resmi dan player resmi, yang dijelaskan di README proyek.',
+              'Video Live diambil tanpa akun lewat Innertube, dengan cara yang dijelaskan di README proyek. '
+              'Bila Live gagal, Beranda menampilkan alasannya dan tombol Coba lagi.',
               style: const TextStyle(color: ViseTubeTheme.textSecondary),
             ),
           ],
