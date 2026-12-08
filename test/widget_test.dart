@@ -4,11 +4,7 @@ import 'package:visetube/screens/home_screen.dart';
 
 void main() {
   testWidgets('chip Game memfilter feed Beranda', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: HomeScreen(onOpenSearch: () {}),
-      ),
-    );
+    await tester.pumpWidget(MaterialApp(home: HomeScreen(onOpenSearch: () {})));
     await tester.pumpAndSettle();
 
     expect(

@@ -20,9 +20,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final history = sampleVideos.take(3).toList();
     return Scaffold(
-      appBar: AppBar(
-        title: const ViseTubeWordmark(fontSize: 17),
-      ),
+      appBar: AppBar(title: const ViseTubeWordmark(fontSize: 17)),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -69,7 +67,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Notifikasi'),
-              subtitle: const Text('Terima kabar video baru dari channel yang diikuti.'),
+              subtitle: const Text(
+                'Terima kabar video baru dari channel yang diikuti.',
+              ),
               value: _notificationsEnabled,
               onChanged: (value) {
                 setState(() {
@@ -114,7 +114,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               video.title,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w600),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                             Text(
                               video.channelName,
@@ -164,10 +166,7 @@ class _Stat extends StatelessWidget {
           value,
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
-        Text(
-          label,
-          style: const TextStyle(color: ViseTubeTheme.textSecondary),
-        ),
+        Text(label, style: const TextStyle(color: ViseTubeTheme.textSecondary)),
       ],
     );
   }

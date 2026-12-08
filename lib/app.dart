@@ -48,10 +48,7 @@ class _MainScaffoldState extends State<MainScaffold> {
           });
         },
         items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home),
-            label: 'Beranda',
-          ),
+          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Beranda'),
           BottomNavigationBarItem(
             icon: Icon(Icons.play_circle_outline),
             label: 'Shorts',

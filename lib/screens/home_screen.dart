@@ -8,11 +8,7 @@ import '../widgets/common.dart';
 import 'video_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({
-    super.key,
-    required this.onOpenSearch,
-    this.dataSource,
-  });
+  const HomeScreen({super.key, required this.onOpenSearch, this.dataSource});
 
   final VoidCallback onOpenSearch;
   final VideoDataSource? dataSource;
@@ -38,8 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return source is ApiClient ? source : null;
   }
 
-  VideoDataSource get _source =>
-      widget.dataSource ?? const SampleDataSource();
+  VideoDataSource get _source => widget.dataSource ?? const SampleDataSource();
 
   @override
   void initState() {
@@ -152,10 +147,8 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openVideo(Video video) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (context) => VideoDetailScreen(
-          video: video,
-          apiClient: _apiClient,
-        ),
+        builder: (context) =>
+            VideoDetailScreen(video: video, apiClient: _apiClient),
       ),
     );
   }
@@ -190,16 +183,16 @@ class _HomeScreenState extends State<HomeScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      'Video tidak bisa dimuat: $_error',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                )
-              : _buildFeed(),
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Video tidak bisa dimuat: $_error',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            )
+          : _buildFeed(),
     );
   }
 
@@ -297,10 +290,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   SizedBox(width: 6),
                   Text(
                     'Shorts',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -331,7 +321,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         right: 6,
                         child: IconButton(
                           onPressed: () {},
-                          icon: const Icon(Icons.more_vert, color: Colors.white),
+                          icon: const Icon(
+                            Icons.more_vert,
+                            color: Colors.white,
+                          ),
                           tooltip: 'Opsi lainnya',
                         ),
                       ),
@@ -346,10 +339,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           style: const TextStyle(
                             fontWeight: FontWeight.w600,
                             shadows: [
-                              Shadow(
-                                color: Colors.black54,
-                                blurRadius: 4,
-                              ),
+                              Shadow(color: Colors.black54, blurRadius: 4),
                             ],
                           ),
                         ),

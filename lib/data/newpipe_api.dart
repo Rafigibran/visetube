@@ -5,28 +5,32 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../models.dart';
+import 'stream_extraction.dart';
 import 'youtube_api.dart';
 
-class YoutubeApiException implements Exception {
-  const YoutubeApiException(this.message, {this.statusCode});
-
-  final String message;
-  final int? statusCode;
-
-  @override
-  String toString() => 'YoutubeApiException: $message';
-}
+export 'stream_extraction.dart' show YoutubeApiException;
 
 class InnertubeClient {
-  InnertubeClient({http.Client? client, String? clientVersion, Duration? timeout})
-      : _client = client ?? http.Client(),
-        _overrideVersion = clientVersion,
-        _timeout = timeout ?? const Duration(seconds: 15);
+  InnertubeClient({
+    http.Client? client,
+    String? clientVersion,
+    Duration? timeout,
+  }) : _client = client ?? http.Client(),
+       _overrideVersion = clientVersion,
+       _timeout = timeout ?? const Duration(seconds: 15);
 
   static const String baseUrl = 'https://www.youtube.com/youtubei/v1/';
   static const String fallbackClientVersion = '2.20260805.01.00';
   static const String clientName = 'WEB';
   static const String clientNameId = '1';
+  static const String androidClientName = 'ANDROID';
+  static const String androidClientNameId = '3';
+  // Versi client ANDROID yang dipin. Versi ini terverifikasi mengembalikan
+  // format progresif ber-URL langsung pada 2026-12-08, tetapi bisa basi
+  // bila YouTube menolaknya; saat itu player akan jatuh ke fallback WEB
+  // dan, bila itu pun gagal, ke mode contoh lewat ApiClient.
+  static const String androidClientVersion = '20.10.38';
+  static const String androidPlatform = 'MOBILE';
 
   final http.Client _client;
   final String? _overrideVersion;
@@ -102,14 +106,29 @@ class InnertubeClient {
   }
 
   Map<String, String> clientHeaders(String version) {
-    return <String, String>{
+    return clientHeadersFor(
+      version: version,
+      clientNameId: clientNameId,
+      includeConsentCookie: true,
+    );
+  }
+
+  Map<String, String> clientHeadersFor({
+    required String version,
+    required String clientNameId,
+    required bool includeConsentCookie,
+  }) {
+    final headers = <String, String>{
       'Content-Type': 'application/json',
       'Origin': 'https://www.youtube.com',
       'Referer': 'https://www.youtube.com',
       'X-YouTube-Client-Name': clientNameId,
       'X-YouTube-Client-Version': version,
-      'Cookie': 'SOCS=CAE=',
     };
+    if (includeConsentCookie) {
+      headers['Cookie'] = 'SOCS=CAE=';
+    }
+    return headers;
   }
 
   Future<Map<String, dynamic>> postJson(
@@ -117,11 +136,35 @@ class InnertubeClient {
     Map<String, dynamic> body,
   ) async {
     final version = await clientVersion();
+    return postJsonForClient(
+      endpoint,
+      body,
+      clientVersion: version,
+      clientNameId: clientNameId,
+      includeConsentCookie: true,
+    );
+  }
+
+  Future<Map<String, dynamic>> postJsonForClient(
+    String endpoint,
+    Map<String, dynamic> body, {
+    required String clientVersion,
+    required String clientNameId,
+    required bool includeConsentCookie,
+  }) async {
     final uri = Uri.parse('$baseUrl$endpoint?prettyPrint=false');
     http.Response response;
     try {
       response = await _client
-          .post(uri, headers: clientHeaders(version), body: jsonEncode(body))
+          .post(
+            uri,
+            headers: clientHeadersFor(
+              version: clientVersion,
+              clientNameId: clientNameId,
+              includeConsentCookie: includeConsentCookie,
+            ),
+            body: jsonEncode(body),
+          )
           .timeout(_timeout);
     } on YoutubeApiException {
       rethrow;
@@ -158,8 +201,7 @@ class InnertubeClient {
         statusCode: response.statusCode,
       );
     }
-    final contentType =
-        response.headers['content-type']?.toLowerCase() ?? '';
+    final contentType = response.headers['content-type']?.toLowerCase() ?? '';
     if (contentType.contains('text/html')) {
       throw const YoutubeApiException(
         'YouTube mengembalikan halaman HTML, bukan JSON. Ini biasanya tanda pemeriksaan bot atau halaman persetujuan. Pakai mode contoh.',
@@ -285,8 +327,7 @@ int innertubeParseViewCount(String? text) {
   if (lower.contains('no views')) {
     return 0;
   }
-  final match =
-      RegExp(r'([\d]+(?:[.,][\d]+)*)\s*([a-z]*)').firstMatch(lower);
+  final match = RegExp(r'([\d]+(?:[.,][\d]+)*)\s*([a-z]*)').firstMatch(lower);
   if (match == null) {
     return 0;
   }
@@ -371,7 +412,11 @@ bool _rendererIsLive(Map<String, dynamic> renderer) {
 }
 
 (String, String) _byline(Map<String, dynamic> renderer) {
-  for (final key in <String>['longBylineText', 'ownerText', 'shortBylineText']) {
+  for (final key in <String>[
+    'longBylineText',
+    'ownerText',
+    'shortBylineText',
+  ]) {
     final byline = renderer[key];
     if (byline is Map<String, dynamic>) {
       final name = innertubeText(byline);
@@ -681,9 +726,9 @@ NewPipePage parseInnertubeContinuationBody(String body) {
         if (action is Map<String, dynamic>) {
           final items = action['continuationItems'];
           if (items is List) {
-            return collectInnertubeItems(
-              <String, dynamic>{'continuationItems': items},
-            );
+            return collectInnertubeItems(<String, dynamic>{
+              'continuationItems': items,
+            });
           }
         }
       }
@@ -699,102 +744,10 @@ Video parseInnertubePlayerBody(String body, String videoId) {
       'Respons player dari YouTube bukan objek JSON yang dikenali.',
     );
   }
-  final playability = decoded['playabilityStatus'];
-  if (playability is Map<String, dynamic>) {
-    final status = (playability['status'] as String?) ?? '';
-    if (status.isNotEmpty && status.toUpperCase() != 'OK') {
-      final reason = (playability['reason'] as String?) ?? '';
-      final lowerReason = reason.toLowerCase();
-      if (lowerReason.contains('bot')) {
-        throw YoutubeApiException(
-          'YouTube menduga permintaan ini berasal dari bot dan meminta konfirmasi. Video tidak bisa dimuat tanpa akun. Alasan: $reason',
-        );
-      }
-      if (lowerReason.contains('private')) {
-        throw const YoutubeApiException('Video ini privat.');
-      }
-      throw YoutubeApiException(
-        'Video tidak bisa diputar (status $status).${reason.isEmpty ? '' : ' Alasan: $reason'}',
-      );
-    }
-  }
-  final details = decoded['videoDetails'];
-  if (details is! Map<String, dynamic>) {
-    throw const YoutubeApiException(
-      'Respons player dari YouTube tidak berisi detail video.',
-    );
-  }
-  final responseVideoId = (details['videoId'] as String?) ?? '';
-  if (responseVideoId.isNotEmpty && responseVideoId != videoId) {
-    throw const YoutubeApiException(
-      'Respons player bukan untuk video yang diminta.',
-    );
-  }
-  final title = (details['title'] as String?) ?? '';
-  final author = (details['author'] as String?) ?? 'Channel';
-  final channelId = (details['channelId'] as String?) ?? '';
-  final lengthSeconds = int.tryParse('${details['lengthSeconds'] ?? ''}') ?? 0;
-  final viewCount = int.tryParse('${details['viewCount'] ?? ''}') ?? 0;
-  final thumbnail = details['thumbnail'];
-  String? thumbnailUrl;
-  if (thumbnail is Map<String, dynamic>) {
-    thumbnailUrl = innertubeLastThumbnailUrl(
-      <String, dynamic>{'thumbnail': thumbnail},
-    );
-  }
-  String? streamUrl;
-  var cipheredOnly = false;
-  final streamingData = decoded['streamingData'];
-  if (streamingData is Map<String, dynamic>) {
-    final formats = <Map<String, dynamic>>[];
-    for (final key in <String>['formats', 'adaptiveFormats']) {
-      final list = streamingData[key];
-      if (list is List) {
-        for (final format in list) {
-          if (format is Map<String, dynamic>) {
-            formats.add(format);
-          }
-        }
-      }
-    }
-    for (final format in formats) {
-      final url = format['url'];
-      if (url is String && url.isNotEmpty) {
-        final mimeType = (format['mimeType'] as String?) ?? '';
-        if (mimeType.contains('video/mp4')) {
-          streamUrl = url;
-          break;
-        }
-        streamUrl ??= url;
-      }
-    }
-    if (streamUrl == null) {
-      cipheredOnly = formats.any(
-        (format) =>
-            format.containsKey('signatureCipher') ||
-            format.containsKey('cipher'),
-      );
-    }
-  }
-  return Video(
-    id: videoId,
-    title: title.isEmpty ? 'Tanpa judul' : title,
-    channelName: author,
-    channelId: channelId,
-    category: 'Semua',
-    duration: Duration(seconds: lengthSeconds),
-    viewsLabel: viewCount > 0
-        ? '$viewCount x ditonton'
-        : 'Belum ada data tayang',
-    uploadedAgo: '',
-    description: (details['shortDescription'] as String?) ?? '',
-    gradientStart: const Color(0xFF1B3049),
-    gradientEnd: const Color(0xFF0A1828),
-    viewCount: viewCount,
-    thumbnailUrl: thumbnailUrl,
-    streamUrl: streamUrl,
-    cipheredOnly: cipheredOnly,
-  );
+  // Delegasi ke lapisan ekstraksi di stream_extraction.dart agar
+  // pemilihan stream dan pemetaan playabilityStatus tidak menumpuk
+  // di fungsi parse ini.
+  return parsePlayerResponse(decoded, videoId);
 }
 
 String _randomCpn() {
@@ -810,6 +763,8 @@ String _randomCpn() {
 
 Map<String, dynamic> buildInnertubeRequestBody({
   required String clientVersion,
+  String clientName = InnertubeClient.clientName,
+  String platform = 'DESKTOP',
   String? query,
   String? browseId,
   String? continuation,
@@ -819,10 +774,10 @@ Map<String, dynamic> buildInnertubeRequestBody({
   final client = <String, dynamic>{
     'hl': 'id',
     'gl': 'ID',
-    'clientName': InnertubeClient.clientName,
+    'clientName': clientName,
     'clientVersion': clientVersion,
     'originalUrl': 'https://www.youtube.com',
-    'platform': 'DESKTOP',
+    'platform': platform,
     'utcOffsetMinutes': 0,
   };
   final body = <String, dynamic>{
@@ -862,17 +817,133 @@ Map<String, dynamic> buildInnertubeRequestBody({
   return body;
 }
 
+/// Satu percobaan client untuk endpoint player.
+///
+/// Setiap percobaan membawa context dan header client-nya sendiri,
+/// mengikuti pola rantai client di NewPipe: satu client gagal, coba
+/// client berikutnya dengan identitasnya sendiri.
+class InnertubePlayerAttempt {
+  const InnertubePlayerAttempt({
+    required this.clientName,
+    required this.clientNameId,
+    required this.platform,
+    required this.includeConsentCookie,
+    this.clientVersion,
+  });
+
+  /// Client ANDROID dengan versi yang dipin. Versi yang basi ditandai
+  /// oleh respons HTTP 400 dari YouTube; kegagalan itu memicu fallback,
+  /// bukan crash, dan versi harus diperbarui bila 400 terjadi terus.
+  factory InnertubePlayerAttempt.android() {
+    return const InnertubePlayerAttempt(
+      clientName: InnertubeClient.androidClientName,
+      clientNameId: InnertubeClient.androidClientNameId,
+      platform: InnertubeClient.androidPlatform,
+      includeConsentCookie: false,
+      clientVersion: InnertubeClient.androidClientVersion,
+    );
+  }
+
+  /// Client WEB. `clientVersion` null berarti versi diambil dari
+  /// ekstraksi `sw.js_data` pada saat percobaan berjalan.
+  factory InnertubePlayerAttempt.web() {
+    return const InnertubePlayerAttempt(
+      clientName: InnertubeClient.clientName,
+      clientNameId: InnertubeClient.clientNameId,
+      platform: 'DESKTOP',
+      includeConsentCookie: true,
+    );
+  }
+
+  final String clientName;
+  final String clientNameId;
+  final String platform;
+  final bool includeConsentCookie;
+  final String? clientVersion;
+}
+
+/// Layanan streaming: membungkus endpoint player Innertube dan mencoba
+/// rantai client sampai menemukan stream yang bisa diputar.
+///
+/// Urutan berdasarkan bukti live 2026-12-08 untuk video yang sama
+/// (dQw4w9WgXcQ): ANDROID 20.10.38 mengembalikan status OK dengan
+/// itag 18 ber-URL langsung yang lolos probe Range 206, sedangkan WEB
+/// mengembalikan UNPLAYABLE tanpa streamingData. WEB tetap dicoba
+/// sebagai fallback. Client lain tidak ditambahkan tanpa bukti live
+/// yang sama. Layanan ini tidak menyalin kode NewPipe; hanya pola
+/// rantai client dan pemisahan service/extractor/info yang ditiru.
+class YoutubeStreamingService {
+  YoutubeStreamingService(this._innertube);
+
+  final InnertubeClient _innertube;
+
+  Future<Video> fetchVideoDetail(String videoId) async {
+    final attempts = <InnertubePlayerAttempt>[
+      InnertubePlayerAttempt.android(),
+      InnertubePlayerAttempt.web(),
+    ];
+    Video? lastParsed;
+    Object? lastError;
+    for (final attempt in attempts) {
+      try {
+        final version =
+            attempt.clientVersion ?? await _innertube.clientVersion();
+        final json = await _innertube.postJsonForClient(
+          'player',
+          buildInnertubeRequestBody(
+            clientVersion: version,
+            clientName: attempt.clientName,
+            platform: attempt.platform,
+            videoId: videoId,
+            forPlayer: true,
+          ),
+          clientVersion: version,
+          clientNameId: attempt.clientNameId,
+          includeConsentCookie: attempt.includeConsentCookie,
+        );
+        final parsed = parsePlayerResponse(json, videoId);
+        if (parsed.hasStreamUrl) {
+          return parsed;
+        }
+        // Tidak ada stream yang bisa dipakai (mis. hanya cipher atau
+        // hanya adaptive): simpan detailnya, lalu coba client berikut.
+        lastParsed = parsed;
+        lastError = null;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    // Semua client habis. Bila ada detail tanpa stream, kembalikan
+    // detail itu agar UI menampilkan catatan yang jujur. Bila tidak
+    // ada, lempar error terakhir (bukan error client pertama).
+    if (lastParsed != null) {
+      return lastParsed;
+    }
+    if (lastError != null) {
+      throw lastError;
+    }
+    throw const YoutubeApiException(
+      'Detail video tidak bisa dimuat dari YouTube.',
+    );
+  }
+}
+
 class NewPipeStyleDataSource implements VideoDataSource {
   NewPipeStyleDataSource({
     http.Client? client,
     String? clientVersion,
     InnertubeClient? innertube,
+    YoutubeStreamingService? streamingService,
   }) : _innertube =
-            innertube ?? InnertubeClient(client: client, clientVersion: clientVersion);
+           innertube ??
+           InnertubeClient(client: client, clientVersion: clientVersion) {
+    _streamingService = streamingService ?? YoutubeStreamingService(_innertube);
+  }
 
   static const String trendingBrowseId = 'FEtrending';
 
   final InnertubeClient _innertube;
+  late final YoutubeStreamingService _streamingService;
   String? _lastContinuationToken;
   String? _lastContinuationKind;
 
@@ -892,10 +963,8 @@ class NewPipeStyleDataSource implements VideoDataSource {
   Future<NewPipePage> _searchPage(String query) async {
     final json = await _post(
       'search',
-      (version) => buildInnertubeRequestBody(
-        clientVersion: version,
-        query: query,
-      ),
+      (version) =>
+          buildInnertubeRequestBody(clientVersion: version, query: query),
     );
     final page = collectInnertubeItems(json);
     _lastContinuationToken = page.continuationToken;
@@ -951,24 +1020,12 @@ class NewPipeStyleDataSource implements VideoDataSource {
   }
 
   @override
-  Future<Video?> fetchVideoDetail(String videoId) async {
-    final json = await _post(
-      'player',
-      (version) => buildInnertubeRequestBody(
-        clientVersion: version,
-        videoId: videoId,
-        forPlayer: true,
-      ),
-    );
-    final body = jsonEncode(json);
-    return parseInnertubePlayerBody(body, videoId);
+  Future<Video?> fetchVideoDetail(String videoId) {
+    return _streamingService.fetchVideoDetail(videoId);
   }
 
   @override
-  Future<List<Video>> fetchContinuation(
-    String token, {
-    String? kind,
-  }) async {
+  Future<List<Video>> fetchContinuation(String token, {String? kind}) async {
     final endpointKind = kind ?? _lastContinuationKind ?? 'search';
     final endpoint = endpointKind == 'browse' ? 'browse' : 'search';
     final json = await _post(

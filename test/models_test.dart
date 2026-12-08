@@ -28,10 +28,7 @@ void main() {
     });
 
     test('P1DT2H menjadi 1 hari 2 jam', () {
-      expect(
-        parseIso8601Duration('P1DT2H'),
-        const Duration(days: 1, hours: 2),
-      );
+      expect(parseIso8601Duration('P1DT2H'), const Duration(days: 1, hours: 2));
     });
 
     test('format yang tidak dikenal menjadi nol', () {
@@ -79,10 +76,7 @@ void main() {
           'description': '',
           'publishedAt': '2026-12-02T00:00:00Z',
         },
-        'statistics': <String, dynamic>{
-          'viewCount': '1234',
-          'likeCount': '56',
-        },
+        'statistics': <String, dynamic>{'viewCount': '1234', 'likeCount': '56'},
         'contentDetails': <String, dynamic>{'duration': 'PT2M5S'},
       });
       expect(video.viewCount, 1234);

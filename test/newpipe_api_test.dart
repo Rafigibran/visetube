@@ -149,9 +149,7 @@ Map<String, dynamic> _trendingBody() {
                     },
                     'thumbnail': <String, dynamic>{
                       'sources': <dynamic>[
-                        <String, dynamic>{
-                          'url': '//example.test/lockup.jpg',
-                        },
+                        <String, dynamic>{'url': '//example.test/lockup.jpg'},
                       ],
                     },
                   },
@@ -207,6 +205,52 @@ Map<String, dynamic> _playerBody({bool ciphered = false}) {
   };
 }
 
+Map<String, dynamic> _playerBodyCustom({
+  List<Map<String, dynamic>> formats = const <Map<String, dynamic>>[],
+  List<Map<String, dynamic>> adaptiveFormats = const <Map<String, dynamic>>[],
+  String? hlsManifestUrl,
+  String? dashManifestUrl,
+}) {
+  final streamingData = <String, dynamic>{
+    'formats': formats,
+    'adaptiveFormats': adaptiveFormats,
+  };
+  if (hlsManifestUrl != null) {
+    streamingData['hlsManifestUrl'] = hlsManifestUrl;
+  }
+  if (dashManifestUrl != null) {
+    streamingData['dashManifestUrl'] = dashManifestUrl;
+  }
+  return <String, dynamic>{
+    'playabilityStatus': <String, dynamic>{'status': 'OK'},
+    'videoDetails': <String, dynamic>{
+      'videoId': 'vidcontoh01',
+      'title': 'Video Contoh Satu',
+      'author': 'Channel Contoh',
+      'channelId': 'UCcontoh',
+      'lengthSeconds': '95',
+      'viewCount': '1234',
+      'shortDescription': 'Deskripsi player contoh',
+      'thumbnail': <String, dynamic>{
+        'thumbnails': <dynamic>[
+          <String, dynamic>{'url': 'https://example.test/t.jpg'},
+        ],
+      },
+    },
+    'streamingData': streamingData,
+  };
+}
+
+Map<String, dynamic> _unplayableBody() {
+  return <String, dynamic>{
+    'playabilityStatus': <String, dynamic>{
+      'status': 'UNPLAYABLE',
+      'reason': 'Halaman perlu dimuat ulang.',
+    },
+    'videoDetails': <String, dynamic>{'videoId': 'vidcontoh01'},
+  };
+}
+
 Map<String, dynamic> _continuationBody() {
   return <String, dynamic>{
     'onResponseReceivedCommands': <dynamic>[
@@ -251,10 +295,7 @@ void main() {
         }),
         'AB',
       );
-      expect(
-        innertubeText(<String, dynamic>{'simpleText': 'Saja'}),
-        'Saja',
-      );
+      expect(innertubeText(<String, dynamic>{'simpleText': 'Saja'}), 'Saja');
       expect(innertubeText(null), '');
     });
 
@@ -331,7 +372,10 @@ void main() {
       expect(video.viewCount, 45000);
       expect(video.viewsLabel, '45 rb x ditonton');
       expect(video.uploadedAgo, '2 hari lalu');
-      expect(video.thumbnailUrl, 'https://i.ytimg.com/vi/vidcontoh01/hqdefault.jpg');
+      expect(
+        video.thumbnailUrl,
+        'https://i.ytimg.com/vi/vidcontoh01/hqdefault.jpg',
+      );
       expect(video.description, 'Deskripsi contoh');
       expect(page.shorts.length, 1);
       expect(page.shorts.first.id, 'shortcontoh1');
@@ -399,19 +443,16 @@ void main() {
     });
 
     test('field hilang tetap menghasilkan video dengan nilai aman', () {
-      final video = parseInnertubeVideo(
-        <String, dynamic>{'videoId': 'onlyid123'},
-      );
+      final video = parseInnertubeVideo(<String, dynamic>{
+        'videoId': 'onlyid123',
+      });
       expect(video, isNotNull);
       expect(video!.title, 'Tanpa judul');
       expect(video.channelName, 'Channel');
       expect(video.duration, Duration.zero);
       expect(video.viewCount, 0);
       expect(video.thumbnailUrl, isNull);
-      expect(
-        parseInnertubeVideo(<String, dynamic>{}),
-        isNull,
-      );
+      expect(parseInnertubeVideo(<String, dynamic>{}), isNull);
     });
   });
 
@@ -507,36 +548,39 @@ void main() {
       expect(video!.streamUrl, 'https://example.test/video.mp4');
     });
 
-    test('403 dan 429 menjadi YoutubeApiException berbahasa Indonesia', () async {
-      final forbidden = MockClient((request) async {
-        return http.Response('Forbidden', 403);
-      });
-      final source403 = NewPipeStyleDataSource(
-        client: forbidden,
-        clientVersion: '9.9.9',
-      );
-      await expectLater(
-        source403.fetchVideos(query: 'contoh'),
-        throwsA(
-          isA<YoutubeApiException>().having(
-            (error) => error.statusCode,
-            'statusCode',
-            403,
+    test(
+      '403 dan 429 menjadi YoutubeApiException berbahasa Indonesia',
+      () async {
+        final forbidden = MockClient((request) async {
+          return http.Response('Forbidden', 403);
+        });
+        final source403 = NewPipeStyleDataSource(
+          client: forbidden,
+          clientVersion: '9.9.9',
+        );
+        await expectLater(
+          source403.fetchVideos(query: 'contoh'),
+          throwsA(
+            isA<YoutubeApiException>().having(
+              (error) => error.statusCode,
+              'statusCode',
+              403,
+            ),
           ),
-        ),
-      );
-      final rateLimited = MockClient((request) async {
-        return http.Response('Too Many Requests', 429);
-      });
-      final source429 = NewPipeStyleDataSource(
-        client: rateLimited,
-        clientVersion: '9.9.9',
-      );
-      await expectLater(
-        source429.fetchVideos(query: 'contoh'),
-        throwsA(isA<YoutubeApiException>()),
-      );
-    });
+        );
+        final rateLimited = MockClient((request) async {
+          return http.Response('Too Many Requests', 429);
+        });
+        final source429 = NewPipeStyleDataSource(
+          client: rateLimited,
+          clientVersion: '9.9.9',
+        );
+        await expectLater(
+          source429.fetchVideos(query: 'contoh'),
+          throwsA(isA<YoutubeApiException>()),
+        );
+      },
+    );
 
     test('respons HTML ditolak dengan pesan pemeriksaan bot', () async {
       final mock = MockClient((request) async {
@@ -605,5 +649,278 @@ void main() {
         InnertubeClient.fallbackClientVersion,
       );
     });
+  });
+
+  group('pemilihan stream dan rantai client player', () {
+    test('buildInnertubeRequestBody ANDROID memakai MOBILE 20.10.38', () {
+      final body = buildInnertubeRequestBody(
+        clientVersion: InnertubeClient.androidClientVersion,
+        clientName: InnertubeClient.androidClientName,
+        platform: InnertubeClient.androidPlatform,
+        videoId: 'vidcontoh01',
+        forPlayer: true,
+      );
+      final client = body['context']['client'] as Map<String, dynamic>;
+      expect(client['clientName'], 'ANDROID');
+      expect(client['clientVersion'], '20.10.38');
+      expect(client['platform'], 'MOBILE');
+      expect(body['videoId'], 'vidcontoh01');
+    });
+
+    test('parse player memilih itag 18, bukan adaptive 137 video-only', () {
+      final video = parseInnertubePlayerBody(
+        jsonEncode(
+          _playerBodyCustom(
+            formats: <Map<String, dynamic>>[
+              <String, dynamic>{
+                'itag': 22,
+                'mimeType': 'video/mp4; codecs="avc1.64001F, mp4a.40.2"',
+                'url': 'https://example.test/video22.mp4',
+                'bitrate': 2000000,
+              },
+              <String, dynamic>{
+                'itag': 18,
+                'mimeType': 'video/mp4; codecs="avc1.42001E, mp4a.40.2"',
+                'url': 'https://example.test/video18.mp4',
+                'bitrate': 500000,
+              },
+            ],
+            adaptiveFormats: <Map<String, dynamic>>[
+              <String, dynamic>{
+                'itag': 137,
+                'mimeType': 'video/mp4; codecs="avc1.640028"',
+                'url': 'https://example.test/video137.mp4',
+                'bitrate': 8000000,
+              },
+            ],
+          ),
+        ),
+        'vidcontoh01',
+      );
+      expect(video.streamUrl, 'https://example.test/video18.mp4');
+      expect(video.adaptiveOnly, isFalse);
+      expect(video.cipheredOnly, isFalse);
+    });
+
+    test('parse player adaptive-only menghasilkan streamUrl null', () {
+      final video = parseInnertubePlayerBody(
+        jsonEncode(
+          _playerBodyCustom(
+            adaptiveFormats: <Map<String, dynamic>>[
+              <String, dynamic>{
+                'itag': 137,
+                'mimeType': 'video/mp4; codecs="avc1.640028"',
+                'url': 'https://example.test/video137.mp4',
+                'bitrate': 8000000,
+              },
+            ],
+          ),
+        ),
+        'vidcontoh01',
+      );
+      expect(video.streamUrl, isNull);
+      expect(video.adaptiveOnly, isTrue);
+      expect(video.cipheredOnly, isFalse);
+    });
+
+    test('parse player memakai HLS bila tidak ada progresif', () {
+      final video = parseInnertubePlayerBody(
+        jsonEncode(
+          _playerBodyCustom(
+            hlsManifestUrl: 'https://example.test/manifest.m3u8',
+          ),
+        ),
+        'vidcontoh01',
+      );
+      expect(video.streamUrl, 'https://example.test/manifest.m3u8');
+      expect(video.adaptiveOnly, isFalse);
+    });
+
+    test('parse player memakai DASH bila tidak ada progresif dan HLS', () {
+      final video = parseInnertubePlayerBody(
+        jsonEncode(
+          _playerBodyCustom(
+            dashManifestUrl: 'https://example.test/manifest.mpd',
+          ),
+        ),
+        'vidcontoh01',
+      );
+      expect(video.streamUrl, 'https://example.test/manifest.mpd');
+    });
+
+    test('playability LOGIN_REQUIRED, privat, dan usia dipetakan jelas', () {
+      YoutubeApiException botError;
+      try {
+        parseInnertubePlayerBody(
+          jsonEncode(<String, dynamic>{
+            'playabilityStatus': <String, dynamic>{
+              'status': 'LOGIN_REQUIRED',
+              'reason': 'Sign in to confirm you are not a bot',
+            },
+            'videoDetails': <String, dynamic>{'videoId': 'vidcontoh01'},
+          }),
+          'vidcontoh01',
+        );
+        fail('seharusnya melempar');
+      } on YoutubeApiException catch (error) {
+        botError = error;
+      }
+      expect(botError.message, contains('bot'));
+
+      expect(
+        () => parseInnertubePlayerBody(
+          jsonEncode(<String, dynamic>{
+            'playabilityStatus': <String, dynamic>{
+              'status': 'ERROR',
+              'reason': 'This video is private',
+            },
+            'videoDetails': <String, dynamic>{'videoId': 'vidcontoh01'},
+          }),
+          'vidcontoh01',
+        ),
+        throwsA(
+          isA<YoutubeApiException>().having(
+            (error) => error.message,
+            'message',
+            contains('privat'),
+          ),
+        ),
+      );
+
+      expect(
+        () => parseInnertubePlayerBody(
+          jsonEncode(<String, dynamic>{
+            'playabilityStatus': <String, dynamic>{
+              'status': 'UNPLAYABLE',
+              'reason': 'This video is age restricted',
+            },
+            'videoDetails': <String, dynamic>{'videoId': 'vidcontoh01'},
+          }),
+          'vidcontoh01',
+        ),
+        throwsA(
+          isA<YoutubeApiException>().having(
+            (error) => error.message,
+            'message',
+            contains('usia'),
+          ),
+        ),
+      );
+    });
+
+    test('fetchVideoDetail mencoba ANDROID dulu dengan header 3', () async {
+      final requests = <http.Request>[];
+      final mock = MockClient((request) async {
+        requests.add(request);
+        return http.Response(
+          jsonEncode(_playerBody()),
+          200,
+          headers: <String, String>{'content-type': 'application/json'},
+        );
+      });
+      final source = NewPipeStyleDataSource(
+        client: mock,
+        clientVersion: '9.9.9',
+      );
+      final video = await source.fetchVideoDetail('vidcontoh01');
+      expect(video, isNotNull);
+      expect(video!.streamUrl, 'https://example.test/video.mp4');
+      expect(requests.length, 1);
+      final first = requests.first;
+      expect(first.headers['X-YouTube-Client-Name'], '3');
+      expect(first.headers['X-YouTube-Client-Version'], '20.10.38');
+      final body = jsonDecode(first.body) as Map<String, dynamic>;
+      final client = body['context']['client'] as Map<String, dynamic>;
+      expect(client['clientName'], 'ANDROID');
+      expect(client['platform'], 'MOBILE');
+    });
+
+    test('fetchVideoDetail fallback ke WEB bila ANDROID UNPLAYABLE', () async {
+      final requests = <http.Request>[];
+      final mock = MockClient((request) async {
+        requests.add(request);
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final clientName =
+            (body['context']['client'] as Map<String, dynamic>)['clientName'];
+        final responseBody = clientName == 'ANDROID'
+            ? _unplayableBody()
+            : _playerBody();
+        return http.Response(
+          jsonEncode(responseBody),
+          200,
+          headers: <String, String>{'content-type': 'application/json'},
+        );
+      });
+      final source = NewPipeStyleDataSource(
+        client: mock,
+        clientVersion: '9.9.9',
+      );
+      final video = await source.fetchVideoDetail('vidcontoh01');
+      expect(video, isNotNull);
+      expect(video!.streamUrl, 'https://example.test/video.mp4');
+      expect(requests.length, 2);
+      final second = requests[1];
+      expect(second.headers['X-YouTube-Client-Name'], '1');
+      expect(second.headers['X-YouTube-Client-Version'], '9.9.9');
+      expect(second.headers['Cookie'], 'SOCS=CAE=');
+      final body = jsonDecode(second.body) as Map<String, dynamic>;
+      expect(
+        (body['context']['client'] as Map<String, dynamic>)['clientName'],
+        'WEB',
+      );
+    });
+
+    test(
+      'fetchVideoDetail fallback ke WEB bila ANDROID hanya cipher',
+      () async {
+        final mock = MockClient((request) async {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          final clientName =
+              (body['context']['client'] as Map<String, dynamic>)['clientName'];
+          final responseBody = clientName == 'ANDROID'
+              ? _playerBody(ciphered: true)
+              : _playerBody();
+          return http.Response(
+            jsonEncode(responseBody),
+            200,
+            headers: <String, String>{'content-type': 'application/json'},
+          );
+        });
+        final source = NewPipeStyleDataSource(
+          client: mock,
+          clientVersion: '9.9.9',
+        );
+        final video = await source.fetchVideoDetail('vidcontoh01');
+        expect(video, isNotNull);
+        expect(video!.streamUrl, 'https://example.test/video.mp4');
+      },
+    );
+
+    test(
+      'fetchVideoDetail melempar error terakhir bila semua client gagal',
+      () async {
+        final mock = MockClient((request) async {
+          return http.Response(
+            jsonEncode(_unplayableBody()),
+            200,
+            headers: <String, String>{'content-type': 'application/json'},
+          );
+        });
+        final source = NewPipeStyleDataSource(
+          client: mock,
+          clientVersion: '9.9.9',
+        );
+        await expectLater(
+          source.fetchVideoDetail('vidcontoh01'),
+          throwsA(
+            isA<YoutubeApiException>().having(
+              (error) => error.message,
+              'message',
+              contains('Halaman perlu dimuat ulang'),
+            ),
+          ),
+        );
+      },
+    );
   });
 }

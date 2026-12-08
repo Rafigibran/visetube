@@ -7,7 +7,12 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'video_detail_screen.dart';
 
-const List<String> searchFilters = <String>['Semua', 'Video', 'Short', 'Channel'];
+const List<String> searchFilters = <String>[
+  'Semua',
+  'Video',
+  'Short',
+  'Channel',
+];
 
 class _SearchResult {
   const _SearchResult({
@@ -54,8 +59,9 @@ class _SearchScreenState extends State<SearchScreen> {
     final channels = <Channel>[];
     final seen = <String>{};
     for (final video in videos) {
-      final key =
-          video.channelId.isNotEmpty ? video.channelId : video.channelName;
+      final key = video.channelId.isNotEmpty
+          ? video.channelId
+          : video.channelName;
       if (seen.add(key)) {
         channels.add(
           Channel(
@@ -116,9 +122,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const ViseTubeWordmark(fontSize: 17),
-      ),
+      appBar: AppBar(title: const ViseTubeWordmark(fontSize: 17)),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -325,10 +329,7 @@ class _SearchScreenState extends State<SearchScreen> {
           for (final channel in visibleChannels)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: ChannelAvatar(
-                name: channel.name,
-                color: channel.color,
-              ),
+              leading: ChannelAvatar(name: channel.name, color: channel.color),
               title: Text(channel.name),
               subtitle: Text(channel.subscribers),
               trailing: FilledButton(

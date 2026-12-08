@@ -26,18 +26,13 @@ class ViseTubeTheme {
         elevation: 0,
         surfaceTintColor: Colors.transparent,
       ),
-      cardTheme: const CardThemeData(
-        color: surface,
-        elevation: 0,
-      ),
+      cardTheme: const CardThemeData(color: surface, elevation: 0),
       chipTheme: ChipThemeData(
         backgroundColor: chipBackground,
         selectedColor: Colors.white,
         labelStyle: const TextStyle(color: textPrimary),
         secondaryLabelStyle: const TextStyle(color: background),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         side: BorderSide.none,
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
@@ -57,14 +52,8 @@ class ViseTubeTheme {
         hintStyle: const TextStyle(color: textSecondary),
       ),
       textTheme: const TextTheme(
-        titleLarge: TextStyle(
-          color: textPrimary,
-          fontWeight: FontWeight.bold,
-        ),
-        titleMedium: TextStyle(
-          color: textPrimary,
-          fontWeight: FontWeight.w600,
-        ),
+        titleLarge: TextStyle(color: textPrimary, fontWeight: FontWeight.bold),
+        titleMedium: TextStyle(color: textPrimary, fontWeight: FontWeight.w600),
         bodyMedium: TextStyle(color: textPrimary),
         bodySmall: TextStyle(color: textSecondary),
       ),

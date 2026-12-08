@@ -249,21 +249,24 @@ const List<Comment> sampleComments = <Comment>[
   Comment(
     id: 'comment-1',
     author: 'Rina',
-    text: 'Penjelasannya runtut dan mudah diikuti. Ditunggu bagian lanjutannya.',
+    text:
+        'Penjelasannya runtut dan mudah diikuti. Ditunggu bagian lanjutannya.',
     likes: 124,
     timeAgo: '2 jam lalu',
   ),
   Comment(
     id: 'comment-2',
     author: 'Budi Santoso',
-    text: 'Saya coba langkah keduanya dan langsung terasa bedanya. Terima kasih.',
+    text:
+        'Saya coba langkah keduanya dan langsung terasa bedanya. Terima kasih.',
     likes: 86,
     timeAgo: '5 jam lalu',
   ),
   Comment(
     id: 'comment-3',
     author: 'Sari',
-    text: 'Bagian tengahnya paling membantu. Semoga dibuat versi yang lebih panjang.',
+    text:
+        'Bagian tengahnya paling membantu. Semoga dibuat versi yang lebih panjang.',
     likes: 41,
     timeAgo: '1 hari lalu',
   ),

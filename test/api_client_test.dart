@@ -52,10 +52,7 @@ void main() {
     test('tanpa API key memakai sumber gaya NewPipe sebagai default', () {
       final client = ApiClient(source: const SampleDataSource());
       expect(ApiClient.usesOfficialApi, isFalse);
-      expect(
-        ApiClient.modeLabel,
-        'Live gaya NewPipe (Innertube WEB)',
-      );
+      expect(ApiClient.modeLabel, 'Live gaya NewPipe (Innertube WEB)');
       expect(client.source, isA<SampleDataSource>());
     });
 

@@ -4,9 +4,7 @@ import 'package:visetube/screens/search_screen.dart';
 
 void main() {
   testWidgets('pencarian memfilter berdasarkan judul', (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(home: SearchScreen()),
-    );
+    await tester.pumpWidget(const MaterialApp(home: SearchScreen()));
     await tester.pumpAndSettle();
 
     expect(
@@ -28,9 +26,7 @@ void main() {
   });
 
   testWidgets('chip Channel menyembunyikan daftar video', (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(home: SearchScreen()),
-    );
+    await tester.pumpWidget(const MaterialApp(home: SearchScreen()));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Channel').first);

@@ -36,9 +36,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const ViseTubeWordmark(fontSize: 17),
-      ),
+      appBar: AppBar(title: const ViseTubeWordmark(fontSize: 17)),
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -4,6 +4,8 @@ import '../data/sample_data.dart';
 import '../data/youtube_api.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets/video_player_widget.dart';
+import 'video_detail_screen.dart';
 
 class ShortsScreen extends StatefulWidget {
   const ShortsScreen({super.key, this.apiClient});
@@ -17,13 +19,24 @@ class ShortsScreen extends StatefulWidget {
 class _ShortsScreenState extends State<ShortsScreen> {
   final Set<String> _liked = <String>{};
   final Set<String> _shared = <String>{};
-  bool _isPlaying = true;
+  final Map<String, Video> _details = <String, Video>{};
+  final Map<String, String> _detailErrors = <String, String>{};
+  final Set<String> _loadingDetails = <String>{};
+  final Set<String> _attemptedDetails = <String>{};
+  final PageController _pageController = PageController();
   List<ShortItem> _shorts = sampleShorts;
+  int _currentIndex = 0;
 
   @override
   void initState() {
     super.initState();
     _loadShorts();
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadShorts() async {
@@ -38,25 +51,130 @@ class _ShortsScreenState extends State<ShortsScreen> {
       }
       setState(() {
         _shorts = shorts;
+        _currentIndex = 0;
       });
+      if (_shorts.isNotEmpty) {
+        _loadDetailFor(_shorts.first);
+      }
     } catch (_) {
       // Tetap memakai data contoh.
     }
   }
 
+  Future<void> _loadDetailFor(ShortItem short) async {
+    final client = widget.apiClient;
+    if (client == null ||
+        _details.containsKey(short.id) ||
+        _detailErrors.containsKey(short.id) ||
+        _attemptedDetails.contains(short.id)) {
+      return;
+    }
+    _attemptedDetails.add(short.id);
+    setState(() {
+      _loadingDetails.add(short.id);
+    });
+    try {
+      final detail = await client.fetchVideoDetail(short.id);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _loadingDetails.remove(short.id);
+        if (detail != null) {
+          _details[short.id] = detail;
+        }
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _loadingDetails.remove(short.id);
+        _detailErrors[short.id] = '$error';
+      });
+    }
+  }
+
+  Video _videoFor(ShortItem short) {
+    final detail = _details[short.id];
+    if (detail != null) {
+      return detail;
+    }
+    return Video(
+      id: short.id,
+      title: short.title,
+      channelName: short.channelName,
+      category: short.category,
+      duration: Duration.zero,
+      viewsLabel: '',
+      uploadedAgo: '',
+      description: short.title,
+      gradientStart: short.gradientStart,
+      gradientEnd: short.gradientEnd,
+      thumbnailUrl: short.thumbnailUrl,
+    );
+  }
+
+  void _openDetail(ShortItem short) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => VideoDetailScreen(
+          video: _videoFor(short),
+          apiClient: widget.apiClient,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Shorts'),
-      ),
+      appBar: AppBar(title: const Text('Shorts')),
       body: PageView.builder(
+        controller: _pageController,
         scrollDirection: Axis.vertical,
         itemCount: _shorts.length,
+        onPageChanged: (index) {
+          setState(() {
+            _currentIndex = index;
+          });
+          _loadDetailFor(_shorts[index]);
+        },
         itemBuilder: (context, index) {
           final short = _shorts[index];
           final liked = _liked.contains(short.id);
           final shared = _shared.contains(short.id);
+          final isActive = index == _currentIndex;
+          final detail = _details[short.id];
+          final streamUrl = detail?.streamUrl;
+          final hasStream = streamUrl != null && streamUrl.isNotEmpty;
+          final isLoadingDetail = _loadingDetails.contains(short.id);
+          final detailError = _detailErrors[short.id];
+          String? streamNote;
+          if (isActive && !hasStream && detail != null) {
+            if (detail.adaptiveOnly) {
+              streamNote =
+                  'Video ini hanya tersedia dalam format video dan audio terpisah, belum didukung.';
+            } else if (detail.cipheredOnly) {
+              streamNote =
+                  'Video ini hanya tersedia dalam format terenkripsi, jadi tidak bisa diputar.';
+            } else {
+              streamNote = 'Stream video tidak tersedia untuk short ini.';
+            }
+          } else if (isActive && detailError != null) {
+            streamNote = 'Detail video tidak bisa dimuat: $detailError';
+          } else if (isActive && widget.apiClient == null && !hasStream) {
+            streamNote = 'Ini short contoh tanpa stream video.';
+          }
+          if (isActive &&
+              widget.apiClient != null &&
+              !_attemptedDetails.contains(short.id)) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) {
+                _loadDetailFor(short);
+              }
+            });
+          }
           return Stack(
             children: [
               Container(
@@ -68,7 +186,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
                   ),
                 ),
               ),
-              if (short.hasThumbnail)
+              if (short.hasThumbnail && !hasStream)
                 Positioned.fill(
                   child: Image.network(
                     short.thumbnailUrl!,
@@ -77,21 +195,31 @@ class _ShortsScreenState extends State<ShortsScreen> {
                         const SizedBox.shrink(),
                   ),
                 ),
-              Center(
-                child: IconButton(
-                  onPressed: () {
-                    setState(() {
-                      _isPlaying = !_isPlaying;
-                    });
-                  },
-                  icon: Icon(
-                    _isPlaying ? Icons.pause_circle : Icons.play_circle_fill,
-                    color: Colors.white70,
-                    size: 64,
+              // Hanya halaman aktif yang menginisialisasi pemutar.
+              // Halaman lain tidak membangun VideoPlayerWidget, jadi
+              // controller-nya tidak dibuat dan tidak memutar.
+              if (isActive && streamUrl != null && streamUrl.isNotEmpty)
+                Positioned.fill(
+                  child: VideoPlayerWidget(
+                    key: ValueKey<String>('short-${short.id}'),
+                    streamUrl: streamUrl,
+                    fillScreen: true,
                   ),
-                  tooltip: _isPlaying ? 'Jeda' : 'Putar',
                 ),
-              ),
+              if (isActive && isLoadingDetail && !hasStream)
+                const Center(child: CircularProgressIndicator()),
+              if (!hasStream)
+                Center(
+                  child: IconButton(
+                    onPressed: () => _openDetail(short),
+                    icon: const Icon(
+                      Icons.play_circle_fill,
+                      color: Colors.white70,
+                      size: 64,
+                    ),
+                    tooltip: 'Buka detail',
+                  ),
+                ),
               Positioned(
                 left: 16,
                 right: 80,
@@ -124,7 +252,9 @@ class _ShortsScreenState extends State<ShortsScreen> {
                           onPressed: () {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text('Kamu mengikuti ${short.channelName}.'),
+                                content: Text(
+                                  'Kamu mengikuti ${short.channelName}.',
+                                ),
                               ),
                             );
                           },
@@ -137,6 +267,24 @@ class _ShortsScreenState extends State<ShortsScreen> {
                         ),
                       ],
                     ),
+                    if (streamNote != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        streamNote,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => _openDetail(short),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          padding: EdgeInsets.zero,
+                        ),
+                        child: const Text('Buka detail'),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -214,11 +362,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
 }
 
 class _ShortAction extends StatelessWidget {
-  const _ShortAction({
-    required this.icon,
-    required this.label,
-    this.onPressed,
-  });
+  const _ShortAction({required this.icon, required this.label, this.onPressed});
 
   final IconData icon;
   final String label;

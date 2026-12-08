@@ -47,6 +47,7 @@ class Video {
     this.channelId = '',
     this.streamUrl,
     this.cipheredOnly = false,
+    this.adaptiveOnly = false,
   });
 
   final String id;
@@ -67,9 +68,11 @@ class Video {
   final String channelId;
   final String? streamUrl;
   final bool cipheredOnly;
+  final bool adaptiveOnly;
 
   bool get hasThumbnail => thumbnailUrl != null && thumbnailUrl!.isNotEmpty;
   bool get hasStreamUrl => streamUrl != null && streamUrl!.isNotEmpty;
+  bool get hasPlayableStream => hasStreamUrl;
 
   String get formattedDuration {
     if (isLive) {
@@ -100,7 +103,9 @@ class Video {
       channelName: (snippet['channelTitle'] as String?) ?? 'Channel',
       category: 'Semua',
       duration: parseIso8601Duration(durationText),
-      viewsLabel: viewCount == 0 ? 'Belum ada data tayang' : '$viewCount x ditonton',
+      viewsLabel: viewCount == 0
+          ? 'Belum ada data tayang'
+          : '$viewCount x ditonton',
       uploadedAgo: publishedAt.isEmpty ? '' : publishedAt,
       description: (snippet['description'] as String?) ?? '',
       gradientStart: const Color(0xFF1B3049),

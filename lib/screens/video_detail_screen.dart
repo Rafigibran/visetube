@@ -5,6 +5,7 @@ import '../data/youtube_api.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/video_player_widget.dart';
 
 enum _Vote { none, like, dislike }
 
@@ -19,7 +20,6 @@ class VideoDetailScreen extends StatefulWidget {
 }
 
 class _VideoDetailScreenState extends State<VideoDetailScreen> {
-  bool _isPlaying = false;
   bool _subscribed = false;
   bool _saved = false;
   bool _descriptionExpanded = false;
@@ -36,9 +36,10 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
 
   Future<void> _loadDetail() async {
     final client = widget.apiClient;
-    if (client == null ||
-        widget.video.hasStreamUrl ||
-        widget.video.cipheredOnly) {
+    // Detail selalu dimuat bila belum ada streamUrl, termasuk video
+    // yang dari respons WEB ditandai cipheredOnly: percobaan client
+    // ANDROID di layanan streaming bisa memberi stream untuknya.
+    if (client == null || widget.video.hasStreamUrl) {
       return;
     }
     setState(() {
@@ -50,9 +51,7 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
         return;
       }
       setState(() {
-        if (detail != null && (detail.hasStreamUrl || detail.cipheredOnly)) {
-          _detailVideo = detail;
-        }
+        _detailVideo = detail;
         _loadingDetail = false;
       });
     } catch (error) {
@@ -76,18 +75,13 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
   void _openVideo(Video video) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (context) => VideoDetailScreen(
-          video: video,
-          apiClient: widget.apiClient,
-        ),
+        builder: (context) =>
+            VideoDetailScreen(video: video, apiClient: widget.apiClient),
       ),
     );
   }
 
   String? get _streamNote {
-    if (widget.apiClient == null) {
-      return null;
-    }
     final detail = _detailVideo;
     if (_loadingDetail) {
       return 'Memuat info stream...';
@@ -95,17 +89,18 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
     if (_detailError != null) {
       return 'Detail stream tidak bisa dimuat: $_detailError';
     }
-    if (detail != null && detail.hasStreamUrl) {
-      return 'Stream langsung tersedia (URL tanpa cipher). Pemutaran video belum diimplementasikan di v1.1, jadi tombol putar masih placeholder.';
+    final effective = detail ?? widget.video;
+    if (effective.hasStreamUrl) {
+      return 'Stream progresif tersedia. Pemutar di atas akan memutar video setelah dimuat.';
     }
-    if (detail != null && detail.cipheredOnly) {
-      return 'Video ini hanya tersedia dalam format terenkripsi (signatureCipher). ViseTube v1.1 tidak mendekripsi signature, jadi video tidak bisa diputar.';
+    if (effective.adaptiveOnly) {
+      return 'Video ini hanya tersedia dalam format video dan audio terpisah (adaptive), yang belum didukung pemutar ini.';
     }
-    if (widget.video.hasStreamUrl) {
-      return 'Stream langsung tersedia (URL tanpa cipher). Pemutaran video belum diimplementasikan di v1.1, jadi tombol putar masih placeholder.';
+    if (effective.cipheredOnly) {
+      return 'Video ini hanya tersedia dalam format terenkripsi (signatureCipher) di semua client yang dicoba, jadi video tidak bisa diputar.';
     }
-    if (widget.video.cipheredOnly) {
-      return 'Video ini hanya tersedia dalam format terenkripsi (signatureCipher). ViseTube v1.1 tidak mendekripsi signature, jadi video tidak bisa diputar.';
+    if (widget.apiClient == null) {
+      return 'Ini data contoh tanpa stream video, jadi pemutar menampilkan placeholder.';
     }
     return null;
   }
@@ -119,45 +114,31 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
       appBar: AppBar(
         title: const ViseTubeWordmark(fontSize: 17),
         actions: const [
-          IconButton(
-            onPressed: null,
-            icon: Icon(Icons.cast),
-            tooltip: 'Cast',
-          ),
+          IconButton(onPressed: null, icon: Icon(Icons.cast), tooltip: 'Cast'),
         ],
       ),
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Stack(
-              children: [
-                GradientThumbnail(
+            Builder(
+              builder: (context) {
+                final streamUrl =
+                    _detailVideo?.streamUrl ?? widget.video.streamUrl;
+                if (streamUrl != null && streamUrl.isNotEmpty) {
+                  return AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: VideoPlayerWidget(streamUrl: streamUrl),
+                  );
+                }
+                return GradientThumbnail(
                   start: video.gradientStart,
                   end: video.gradientEnd,
                   aspectRatio: 16 / 9,
                   durationLabel: video.formattedDuration,
-                  showPlayIcon: false,
                   thumbnailUrl: video.thumbnailUrl,
-                ),
-                Positioned.fill(
-                  child: Center(
-                    child: IconButton(
-                      onPressed: () {
-                        setState(() {
-                          _isPlaying = !_isPlaying;
-                        });
-                      },
-                      icon: Icon(
-                        _isPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill,
-                        color: Colors.white,
-                        size: 64,
-                      ),
-                      tooltip: _isPlaying ? 'Jeda' : 'Putar',
-                    ),
-                  ),
-                ),
-              ],
+                );
+              },
             ),
             if (_streamNote != null) ...[
               Padding(
@@ -193,10 +174,7 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      ChannelAvatar(
-                        name: channel.name,
-                        color: channel.color,
-                      ),
+                      ChannelAvatar(name: channel.name, color: channel.color),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -204,7 +182,9 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
                           children: [
                             Text(
                               channel.name,
-                              style: const TextStyle(fontWeight: FontWeight.w600),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                             Text(
                               channel.subscribers,
@@ -230,7 +210,9 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
                               ? Colors.white
                               : ViseTubeTheme.background,
                         ),
-                        child: Text(_subscribed ? 'Sudah Langganan' : 'Subscribe'),
+                        child: Text(
+                          _subscribed ? 'Sudah Langganan' : 'Subscribe',
+                        ),
                       ),
                     ],
                   ),
@@ -247,7 +229,9 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
                           selected: _vote == _Vote.like,
                           onPressed: () {
                             setState(() {
-                              _vote = _vote == _Vote.like ? _Vote.none : _Vote.like;
+                              _vote = _vote == _Vote.like
+                                  ? _Vote.none
+                                  : _Vote.like;
                             });
                           },
                         ),
@@ -273,7 +257,9 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
                           onPressed: () {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('Tautan video disalin ke clipboard.'),
+                                content: Text(
+                                  'Tautan video disalin ke clipboard.',
+                                ),
                               ),
                             );
                           },
@@ -320,7 +306,9 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            _descriptionExpanded ? 'Tutup deskripsi' : 'Lihat deskripsi',
+                            _descriptionExpanded
+                                ? 'Tutup deskripsi'
+                                : 'Lihat deskripsi',
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ],
@@ -438,10 +426,8 @@ class _ActionChip extends StatelessWidget {
     return FilledButton.icon(
       onPressed: onPressed,
       style: FilledButton.styleFrom(
-        backgroundColor:
-            selected ? Colors.white : ViseTubeTheme.chipBackground,
-        foregroundColor:
-            selected ? ViseTubeTheme.background : Colors.white,
+        backgroundColor: selected ? Colors.white : ViseTubeTheme.chipBackground,
+        foregroundColor: selected ? ViseTubeTheme.background : Colors.white,
       ),
       icon: Icon(icon, size: 18),
       label: Text(label),

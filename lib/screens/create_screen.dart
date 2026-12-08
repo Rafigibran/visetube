@@ -27,9 +27,9 @@ class _CreateScreenState extends State<CreateScreen> {
   void _submit() {
     final title = _titleController.text.trim();
     if (title.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Judul video wajib diisi.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Judul video wajib diisi.')));
       return;
     }
     setState(() {
@@ -61,9 +61,7 @@ class _CreateScreenState extends State<CreateScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Buat Video'),
-      ),
+      appBar: AppBar(title: const Text('Buat Video')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(

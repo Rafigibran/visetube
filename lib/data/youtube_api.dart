@@ -77,8 +77,8 @@ class YoutubeDataApiException implements Exception {
 
 class YoutubeDataApiSource implements VideoDataSource {
   YoutubeDataApiSource({http.Client? client, String? apiKey})
-      : _client = client ?? http.Client(),
-        _apiKey = apiKey ?? const String.fromEnvironment('YOUTUBE_API_KEY');
+    : _client = client ?? http.Client(),
+      _apiKey = apiKey ?? const String.fromEnvironment('YOUTUBE_API_KEY');
 
   static const String baseUrl = 'https://www.googleapis.com/youtube/v3';
 
@@ -110,7 +110,9 @@ class YoutubeDataApiSource implements VideoDataSource {
     if (query != null && query.trim().isNotEmpty) {
       return searchVideos(query);
     }
-    return searchVideos(category == null || category == 'Semua' ? '' : category);
+    return searchVideos(
+      category == null || category == 'Semua' ? '' : category,
+    );
   }
 
   @override
@@ -138,7 +140,10 @@ class YoutubeDataApiSource implements VideoDataSource {
       );
     }
     final searchItems = parseSearchResponse(searchResponse.body);
-    final ids = searchItems.map((video) => video.id).where((id) => id.isNotEmpty).toList();
+    final ids = searchItems
+        .map((video) => video.id)
+        .where((id) => id.isNotEmpty)
+        .toList();
     if (ids.isEmpty) {
       return searchItems;
     }
@@ -178,11 +183,10 @@ class YoutubeDataApiSource implements VideoDataSource {
 
 class ApiClient implements VideoDataSource {
   ApiClient({VideoDataSource? source, VideoDataSource? fallbackSource})
-      : _primary = source ??
-            (usesOfficialApi
-                ? YoutubeDataApiSource()
-                : NewPipeStyleDataSource()),
-        _fallback = fallbackSource ?? const SampleDataSource();
+    : _primary =
+          source ??
+          (usesOfficialApi ? YoutubeDataApiSource() : NewPipeStyleDataSource()),
+      _fallback = fallbackSource ?? const SampleDataSource();
 
   static bool get usesOfficialApi =>
       const String.fromEnvironment('YOUTUBE_API_KEY').isNotEmpty;
@@ -198,8 +202,7 @@ class ApiClient implements VideoDataSource {
   bool get usedFallback => _usedFallback;
   bool get usesFallback => _usedFallback;
 
-  String get lastModeLabel =>
-      _usedFallback ? 'Data contoh lokal' : modeLabel;
+  String get lastModeLabel => _usedFallback ? 'Data contoh lokal' : modeLabel;
 
   VideoDataSource get source => _primary;
   VideoDataSource get primarySource => _primary;

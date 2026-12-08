@@ -1,6 +1,6 @@
 # ViseTube
 
-ViseTube adalah aplikasi video original berbasis Flutter, versi 1.1.0+2, package `com.rafdevplay.visetube`, tanpa iklan dan tanpa login. Semua judul, nama channel, deskripsi, dan komentar di dalam mode contoh adalah data contoh karangan, bukan konten YouTube asli. Desainnya memakai tema gelap navy original, bukan aset, logo, atau kode YouTube. ViseTube bukan afiliasi NewPipe atau YouTube.
+ViseTube adalah aplikasi video original berbasis Flutter, versi 1.2.0+3, package `com.rafdevplay.visetube`, tanpa iklan dan tanpa login. Semua judul, nama channel, deskripsi, dan komentar di dalam mode contoh adalah data contoh karangan, bukan konten YouTube asli. Desainnya memakai tema gelap navy original, bukan aset, logo, atau kode YouTube. ViseTube bukan afiliasi NewPipe atau YouTube.
 
 ## Hasil dry-run Reverse API Engineer
 
@@ -32,10 +32,10 @@ Endpoint, semua di bawah `https://www.youtube.com/youtubei/v1/`, dengan POST JSO
 
 1. `search`, untuk pencarian dan kategori. Body memakai context client WEB ditambah `query`. Tanpa `params` pemfilter tipe, karena nilai `params` untuk filter video atau channel belum terverifikasi dari pembacaan dan ditandai unknown. Hasil dibaca dari `contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents`, tiap `itemSectionRenderer.contents` berisi `videoRenderer`, `channelRenderer`, `playlistRenderer`, `showRenderer`, atau `lockupViewModel`.
 2. `browse`, untuk trending, dengan `browseId` `FEtrending` dan tanpa `params`. Nilai `params` trending dari extractor belum terverifikasi dan ditandai unknown, jadi tidak dipakai. Respons di-parse secara rekursif dan toleran terhadap dua layout, `richGridRenderer` dan `twoColumnBrowseResultsRenderer`, karena layout trending saat ini belum terkonfirmasi dari file feed extractor terbaru.
-3. `player`, untuk detail video. Body memakai context client WEB ditambah `videoId`, `contentCheckOk` true, `racyCheckOk` true, `cpn` 16 karakter, dan `playbackContext` dengan referer halaman watch. Hanya client WEB yang dipakai di v1.1. Extractor juga memakai client VISIONOS untuk stream, beserta poToken dan SABR, dan itu di luar cakupan v1.1 dan ditandai unknown.
+3. `player`, untuk detail video dan stream. Body memakai `videoId`, `contentCheckOk` true, `racyCheckOk` true, `cpn` 16 karakter, dan `playbackContext` dengan referer halaman watch. Endpoint ini tidak memakai satu client tetap: layanan streaming di `lib/data/newpipe_api.dart` (`YoutubeStreamingService`) mencoba rantai client, ANDROID dulu lalu WEB, masing-masing dengan context dan header client-nya sendiri. Client VISIONOS di extractor memakai poToken dan SABR, dan itu tidak dipakai di ViseTube, lihat bagian Atribusi dan risiko.
 4. Continuation, untuk halaman berikutnya. Token dibaca dari `continuationItemRenderer.continuationEndpoint.continuationCommand.token`. Halaman lanjutan diminta dengan POST ke endpoint yang sama (`search` atau `browse`) dengan body context ditambah `continuation`, dan dibaca dari `onResponseReceivedCommands[0].appendContinuationItemsAction.continuationItems`.
 
-Context client WEB mengikuti `prepareDesktopJsonBuilder` di extractor: `context.client` berisi `hl` `id`, `gl` `ID`, `clientName` `WEB`, `clientVersion` dari hasil ekstraksi, `originalUrl` `https://www.youtube.com`, `platform` `DESKTOP`, dan `utcOffsetMinutes` 0; `context.request` berisi `internalExperimentFlags` kosong dan `useSsl` true; `context.user` berisi `lockedSafetyMode` false.
+Context client WEB mengikuti pola client desktop di extractor: `context.client` berisi `hl` `id`, `gl` `ID`, `clientName` `WEB`, `clientVersion` dari hasil ekstraksi, `originalUrl` `https://www.youtube.com`, `platform` `DESKTOP`, dan `utcOffsetMinutes` 0; `context.request` berisi `internalExperimentFlags` kosong dan `useSsl` true; `context.user` berisi `lockedSafetyMode` false.
 
 Header mengikuti `getYouTubeHeaders` di extractor: `Origin` dan `Referer` `https://www.youtube.com`, `X-YouTube-Client-Name` `1`, `X-YouTube-Client-Version` berisi versi client yang diekstrak, cookie `SOCS=CAE=` (cookie penolakan persetujuan default di extractor terbaru), dan `Content-Type` `application/json`.
 
@@ -50,19 +50,47 @@ Tidak ada kredensial akun, cookie login, atau key pribadi yang di-hardcode di ma
 1. `videoRenderer`: `videoId`, judul dari teks `title` (runs digabung, atau `simpleText`), channel dari `longBylineText` lalu `ownerText` lalu `shortBylineText`, `channelId` dari `browseEndpoint.browseId` di byline, durasi dari `lengthText` lalu `lengthSeconds` lalu overlay thumbnail, status live dari badge `BADGE_STYLE_TYPE_LIVE_NOW` atau overlay `LIVE`, tanggal dari `publishedTimeText`, jumlah tayang dari `viewCountText` lalu `shortViewCountText`, thumbnail terakhir dari `thumbnail.thumbnails` (URL dinormalkan ke https), dan deskripsi singkat dari `detailedMetadataSnippets` atau `descriptionSnippet`.
 2. `reelItemRenderer` untuk Shorts: judul dari `headline`, `videoId`, jumlah tayang dari `viewCountText`, dan thumbnail. Sesuai extractor, renderer ini tidak membawa nama channel, tanggal, atau durasi, jadi Shorts dari sumber Live menampilkan channel sebagai Tidak diketahui.
 3. `shortsLockupViewModel`: judul dari `overlayMetadata.primaryText.content`, jumlah tayang dari `overlayMetadata.secondaryText.content`, `videoId` dari `reelWatchEndpoint` lalu `watchEndpoint` di `inlinePlayerData`, dan thumbnail dari `thumbnail.sources` atau `thumbnailViewModel`.
-4. `lockupViewModel` untuk video reguler ada di hasil search, tetapi layout field-nya belum terverifikasi dan ditandai unknown, jadi renderer ini dilewati di v1.1.
+4. `lockupViewModel` untuk video reguler ada di hasil search, tetapi layout field-nya belum terverifikasi dan ditandai unknown, jadi renderer ini dilewati di ViseTube.
 5. Durasi di-parse dari bentuk `12:34`, `1:02:03`, dan detik mentah. Jumlah tayang di-parse secara toleran untuk bentuk K, M, B, dan bentuk Indonesia rb dan jt, termasuk koma desimal seperti `1,2 rb`. Bentuk rb dan jt belum terverifikasi di kode extractor dan ditandai unknown, jadi parser bisa salah baca sebagian label.
 6. Parsing toleran terhadap field hilang. Respons yang tidak dikenali, respons HTML, respons terlalu pendek, dan alert error dari YouTube ditolak dengan `YoutubeApiException` berbahasa Indonesia. Status 403 dan 429 mendapat pesan khusus. Status playability bukan OK, termasuk alasan bot, ditolak dengan pesan yang menyebut alasannya.
 
-### Stream dan signatureCipher
+### Stream, pemutaran, dan signatureCipher
 
-Dari `streamingData` di respons player, ViseTube hanya memakai format di `formats` dan `adaptiveFormats` yang punya `url` langsung, dengan preferensi `video/mp4`. Format yang hanya punya `signatureCipher` atau `cipher` ditandai `cipheredOnly` dan dinyatakan tidak tersedia. ViseTube v1.1 tidak mengimplementasikan signature deciphering dan tidak mendekripsi parameter throttling `n`, karena itu terlalu besar dan rapuh, dan extractor sendiri memakai JavaScript player, poToken, dan SABR untuk itu. Akibatnya, banyak video tidak bisa diputar meski metadata-nya tampil. Field `streamUrl` diekspos di model `Video` dan diuji lewat test parsing. Halaman detail menampilkan penjelasan jujur bila stream langsung tersedia atau bila video hanya tersedia dalam format terenkripsi.
+Pemutaran sudah diimplementasikan di v1.2 dengan `video_player`, tanpa chewie, lewat widget buatan sendiri di `lib/widgets/video_player_widget.dart`. Setelah inisialisasi berhasil, video langsung diputar (autoplay) di halaman detail dan Shorts. Widget menampilkan status memuat, error dengan tombol coba lagi, tombol putar/jeda, slider seek dengan posisi dan durasi, dan tombol suara. Controller di-dispose saat widget dilepas, dan di Shorts hanya halaman aktif yang membangun pemutar.
 
-Pemutaran video belum diimplementasikan. Tidak ada dependensi `video_player`. Area player tetap placeholder. Komentar dan detail channel dari sumber Live belum diimplementasikan. Komentar yang tampil masih data contoh, dan halaman detail channel belum ada.
+Ekstraksi stream ada di `lib/data/stream_extraction.dart` (`ExtractedStreams`): daftar `formats` dan `adaptiveFormats` dibaca terpisah. Hanya format progresif (video+audio dalam satu file) yang boleh menjadi stream utama, dengan urutan itag 18, lalu itag 22, lalu mp4 progresif lain berdasarkan bitrate, lalu progresif lain. Format adaptive video-only (mis. itag 137 mp4 tanpa audio) tidak pernah dipilih sebagai stream utama, karena hasilnya video tanpa suara. Bila hanya adaptive yang ada, stream tetap null dan video ditandai `adaptiveOnly`. Bila tidak ada progresif, dipakai `hlsManifestUrl` bila ada, lalu `dashManifestUrl`. Format yang hanya punya `signatureCipher` atau `cipher` tidak langsung menjadi jalan buntu: layanan streaming mencoba client berikutnya, dan baru ditandai `cipheredOnly` bila semua client yang dicoba hanya memberi format terenkripsi. ViseTube tidak mengimplementasikan decipher signature dan tidak mendekripsi parameter throttling `n`.
+
+Status playability dipetakan setelah semua client fallback habis (`playabilityException`): alasan bot atau konfirmasi login, video privat, video dibatasi usia, dan status lain masing-masing mendapat pesan Indonesia yang jelas. Error client pertama tidak ditampilkan bila client berikutnya berhasil.
+
+Komentar dan detail channel dari sumber Live belum diimplementasikan. Komentar yang tampil masih data contoh, dan halaman detail channel belum ada.
+
+### Pola NewPipe yang ditiru, dan yang tidak ditiru
+
+Yang ditiru, dalam bentuk kode Dart original (bukan salinan kode Java):
+
+1. Pemisahan lapisan: layanan streaming (`YoutubeStreamingService`), ekstraksi stream (`ExtractedStreams`, `parsePlayerResponse`), dan info item (`Video`) dipisah, seperti pemisahan service, extractor, dan info di NewPipe. Sumber data tetap bisa diganti lewat `VideoDataSource`.
+2. Rantai client untuk player: setiap percobaan memakai context dan header client-nya sendiri, dan kegagalan (status bukan OK, HTTP 400/403, tidak ada stream, hanya cipher) dilanjutkan ke client berikutnya sebelum error ditampilkan.
+3. Ekstraksi client WEB dari `sw.js_data`, context dan header WEB, serta field player `videoId`, `contentCheckOk`, `racyCheckOk`, `cpn`, dan `playbackContext`.
+
+Yang sengaja tidak ditiru:
+
+1. Client VISIONOS beserta poToken, SABR, dan `serverAbrStreamingUrl`: butuh visitorData dan token tambahan, di luar cakupan ronde ini, dan tidak diperlukan karena ANDROID sudah memberi format progresif.
+2. Decipher signature dari player JavaScript YouTube: tidak ditambahkan karena jalur ANDROID yang sudah terbukti tidak membutuhkannya, dan decipher yang tidak teruji akan menambah kerapuhan.
+3. `visitorData` untuk client WEB: tidak dipakai; WEB hanya fallback, dan ANDROID tidak membutuhkannya untuk respons yang terverifikasi di bawah.
+4. Client ANDROID itu sendiri bukan konstanta extractor terbaru yang dibaca (extractor terbaru yang dibaca hanya mendefinisikan WEB, WEB_REMIX, dan VISIONOS di `ClientsConstants.java`): ANDROID 20.10.38 adalah client yang diuji live secara terpisah dan terbukti, bukan salinan dari extractor.
+
+### Bukti uji live client player
+
+Diuji ulang dari VM pada 2026-12-08 dengan video yang sama (`dQw4w9WgXcQ`), tanpa akun atau cookie login, hanya memakai context dan header masing-masing client:
+
+1. ANDROID 20.10.38: HTTP 200, playability OK, 1 format progresif dan 26 adaptive, itag 18 ber-URL langsung, probe HTTP Range `bytes=0-1023` ke URL itag 18 mengembalikan 206 `video/mp4` sepanjang 1024 byte. Dipakai sebagai client player pertama.
+2. WEB 2.20261206.00.00 (versi dari `sw.js_data` saat pengujian): HTTP 200, playability UNPLAYABLE dengan alasan halaman perlu dimuat ulang, 0 format, tanpa HLS/DASH. Dipakai hanya sebagai fallback.
+3. ANDROID 19.47.53: HTTP 400. Tidak dipakai.
+4. MWEB, TVHTML5, IOS, dan ANDROID versi lain tidak diuji live dengan bukti yang sama, jadi tidak ditambahkan dan tidak diklaim.
 
 ### Atribusi dan risiko
 
-Pendekatan Innertube di ViseTube mengikuti NewPipe Extractor, yang berlisensi GPLv3, dan ViseTube bukan afiliasi NewPipe atau YouTube. YouTube bisa mengubah struktur JSON, memutar versi client, atau memblokir akses anonim kapan saja, dan bila itu terjadi sumber Live akan gagal dan aplikasi jatuh ke mode contoh. Sesuai peringatan di README NewPipe, NewPipe tidak tersedia di Play Store, dan aplikasi yang mengaku NewPipe di sana bukan dari tim NewPipe. ViseTube tidak boleh dipasarkan sebagai NewPipe atau sebagai YouTube.
+Pendekatan Innertube di ViseTube mengikuti NewPipe Extractor, yang berlisensi GPLv3, dan ViseTube bukan afiliasi NewPipe atau YouTube. YouTube bisa mengubah struktur JSON, memutar versi client, atau memblokir akses anonim kapan saja, dan bila itu terjadi sumber Live akan gagal dan aplikasi jatuh ke mode contoh. Versi ANDROID 20.10.38 yang dipin bisa basi; tanda basinya adalah respons HTTP 400, yang akan memicu fallback ke WEB, dan versi itu harus diperbarui bila 400 terjadi terus. SABR dan `serverAbrStreamingUrl` tidak dipakai, jadi stream yang hanya tersedia lewat jalur itu tidak akan diputar. Sesuai peringatan di README NewPipe, NewPipe tidak tersedia di Play Store, dan aplikasi yang mengaku NewPipe di sana bukan dari tim NewPipe. ViseTube tidak boleh dipasarkan sebagai NewPipe atau sebagai YouTube.
 
 ## Cara setup API resmi
 
@@ -101,11 +129,11 @@ Mode contoh tidak memakai jaringan. Filter chip di Beranda memfilter data contoh
 
 ## Batasan yang jujur
 
-1. Tidak ada pemutaran video nyata. Area player adalah placeholder gradasi dengan tombol putar dan jeda visual. `streamUrl` hanya diekspos dari respons player untuk format tanpa cipher, dan tidak dipakai untuk memutar video. Video yang hanya punya format `signatureCipher` tidak bisa diputar.
+1. Pemutaran memakai `video_player` untuk stream progresif, HLS, atau DASH yang didapat dari rantai client. Video adaptive-only (hanya format video/audio terpisah) belum didukung, dan video yang di semua client hanya punya format `signatureCipher` tidak bisa diputar. Stream live HLS belum diuji live secara khusus.
 2. Tidak ada login, tidak ada upload ke server, dan tidak ada iklan.
 3. Thumbnail memakai gambar jaringan dari URL API bila tersedia, dengan fallback ke blok gradasi warna dan ikon play bila gambar gagal dimuat. Avatar memakai lingkaran berisi inisial, bukan foto orang.
 4. Komentar dari sumber Live belum diimplementasikan. Komentar yang tampil adalah data contoh. Detail channel dari sumber Live belum diimplementasikan.
-5. Sumber Live belum terverifikasi di HP. Test yang lolos memakai fixture JSON buatan dan MockClient, bukan respons YouTube nyata. YouTube bisa mengubah atau memblokir pendekatan ini kapan saja.
+5. Pemutaran di HP belum terverifikasi. Test yang lolos memakai fixture JSON buatan dan MockClient, bukan pemutaran di perangkat, dan probe live di atas hanya membuktikan URL itag 18 bisa diambil sebagian (Range 206), bukan pemutaran penuh di HP. YouTube bisa mengubah atau memblokir pendekatan ini kapan saja.
 6. APK tidak dibuat di VM ini. APK dibuat lewat CI dari source ini.
 
 ## Menjalankan test dan build
