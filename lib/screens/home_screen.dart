@@ -168,31 +168,39 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _showNotifications() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Belum ada notifikasi baru di mode contoh.'),
+      ),
+    );
+  }
+
+  String _metaLine(Video video) {
+    return <String>[video.channelName, video.viewsLabel, video.uploadedAgo]
+        .where((part) => part.trim().isNotEmpty)
+        .join('  ·  ');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 14,
         title: const ViseTubeWordmark(),
         actions: [
           const IconButton(
             onPressed: null,
-            icon: Icon(Icons.cast),
+            icon: Icon(Icons.cast_outlined),
             tooltip: 'Cast',
           ),
-          NotificationButton(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Belum ada notifikasi baru di mode contoh.'),
-                ),
-              );
-            },
-          ),
+          NotificationButton(onPressed: _showNotifications),
           IconButton(
             onPressed: widget.onOpenSearch,
             icon: const Icon(Icons.search),
             tooltip: 'Cari',
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: _loading
@@ -213,331 +221,23 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildFeed() {
     final videos = _videos;
-    final shorts = _visibleShorts;
+    final shorts = _visibleShorts.take(4).toList(growable: false);
     final featured = videos.isNotEmpty ? videos.first : null;
     final rest = videos.length > 1 ? videos.sublist(1) : <Video>[];
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              children: [
-                for (final category in homeCategories)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: GestureDetector(
-                      onTap: () => _onCategorySelected(category),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _selectedCategory == category
-                              ? Colors.white
-                              : ViseTubeTheme.chipBackground,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          category,
-                          style: TextStyle(
-                            color: _selectedCategory == category
-                                ? ViseTubeTheme.background
-                                : Colors.white,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (_isLiveSource)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: _usedFallback
-                  ? Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: ViseTubeTheme.surface,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: ViseTubeTheme.chipBackground,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: const Text(
-                                  'Contoh',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              const Expanded(
-                                child: Text(
-                                  'Sumber Live gagal dimuat. Yang tampil di bawah ini data contoh, bukan video Live.',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (_liveError != null) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              'Alasan: $_liveError',
-                              style: const TextStyle(
-                                color: ViseTubeTheme.textSecondary,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 8),
-                          FilledButton(
-                            onPressed: _loadVideos,
-                            child: const Text('Coba lagi memuat Live'),
-                          ),
-                        ],
-                      ),
-                    )
-                  : Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: ViseTubeTheme.badgeRed,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Text(
-                            'Live',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text(
-                            'Sumber: Live gaya NewPipe (search WEB, player ANDROID/VISIONOS).',
-                            style: TextStyle(
-                              color: ViseTubeTheme.textSecondary,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
-          if (shorts.isNotEmpty) ...[
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Row(
-                children: [
-                  Icon(Icons.bolt, color: Colors.white),
-                  SizedBox(width: 6),
-                  Text(
-                    'Shorts',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-            ),
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 9 / 16,
-              children: [
-                for (final short in shorts)
-                  Stack(
-                    children: [
-                      Positioned.fill(
-                        child: GradientThumbnail(
-                          start: short.gradientStart,
-                          end: short.gradientEnd,
-                          aspectRatio: 9 / 16,
-                          showPlayIcon: false,
-                          thumbnailUrl: short.thumbnailUrl,
-                        ),
-                      ),
-                      Positioned(
-                        top: 6,
-                        right: 6,
-                        child: IconButton(
-                          onPressed: () {},
-                          icon: const Icon(
-                            Icons.more_vert,
-                            color: Colors.white,
-                          ),
-                          tooltip: 'Opsi lainnya',
-                        ),
-                      ),
-                      Positioned(
-                        left: 10,
-                        right: 10,
-                        bottom: 10,
-                        child: Text(
-                          short.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            shadows: [
-                              Shadow(color: Colors.black54, blurRadius: 4),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ],
-          if (featured != null) ...[
-            const SizedBox(height: 16),
-            InkWell(
-              onTap: () => _openVideo(featured),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    GradientThumbnail(
-                      start: featured.gradientStart,
-                      end: featured.gradientEnd,
-                      aspectRatio: 16 / 9,
-                      durationLabel: featured.formattedDuration,
-                      thumbnailUrl: featured.thumbnailUrl,
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ChannelAvatar(
-                          name: featured.channelName,
-                          color: channelForVideo(featured).color,
-                          radius: 18,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                featured.title,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${featured.channelName} . ${featured.viewsLabel} . ${featured.uploadedAgo}',
-                                style: const TextStyle(
-                                  color: ViseTubeTheme.textSecondary,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () {},
-                          icon: const Icon(Icons.more_vert),
-                          tooltip: 'Opsi lainnya',
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-          for (final video in rest)
-            InkWell(
-              onTap: () => _openVideo(video),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    GradientThumbnail(
-                      start: video.gradientStart,
-                      end: video.gradientEnd,
-                      aspectRatio: 16 / 9,
-                      durationLabel: video.formattedDuration,
-                      thumbnailUrl: video.thumbnailUrl,
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ChannelAvatar(
-                          name: video.channelName,
-                          color: channelForVideo(video).color,
-                          radius: 18,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                video.title,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${video.channelName} . ${video.viewsLabel} . ${video.uploadedAgo}',
-                                style: const TextStyle(
-                                  color: ViseTubeTheme.textSecondary,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () {},
-                          icon: const Icon(Icons.more_vert),
-                          tooltip: 'Opsi lainnya',
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
+    return RefreshIndicator(
+      color: ViseTubeTheme.brandRed,
+      backgroundColor: ViseTubeTheme.surface,
+      onRefresh: _loadVideos,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+          _categoryBar(),
+          if (_isLiveSource) _sourceBanner(),
+          if (shorts.isNotEmpty) _shortsStrip(shorts),
+          if (featured != null) _featuredCard(featured),
+          if (rest.isNotEmpty) _videoGrid(rest),
           if (videos.isEmpty)
             const Padding(
               padding: EdgeInsets.all(24),
@@ -555,8 +255,418 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
               ),
             ),
-          const SizedBox(height: 24),
+            const SizedBox(height: 28),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _categoryBar() {
+    return SizedBox(
+      height: 52,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        children: [
+          _CategoryIconChip(
+            icon: Icons.explore_outlined,
+            onTap: () => _onCategorySelected('Semua'),
+          ),
+          const SizedBox(width: 8),
+          for (final category in homeCategories)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: PillChip(
+                label: category,
+                selected: _selectedCategory == category,
+                onTap: () => _onCategorySelected(category),
+              ),
+            ),
         ],
+      ),
+    );
+  }
+
+  Widget _sourceBanner() {
+    if (!_usedFallback) {
+      return const Padding(
+        padding: EdgeInsets.fromLTRB(14, 0, 14, 10),
+        child: Row(
+          children: [
+            _LiveDot(),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Sumber: Live gaya NewPipe (Innertube).',
+                style: TextStyle(
+                  color: ViseTubeTheme.textMuted,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: ViseTubeTheme.surface,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                _Badge(text: 'Contoh'),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Sumber Live gagal dimuat. Yang tampil di bawah ini data contoh, bukan video Live.',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (_liveError != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Alasan: $_liveError',
+                style: const TextStyle(
+                  color: ViseTubeTheme.textSecondary,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: _loadVideos,
+              child: const Text('Coba lagi memuat Live'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _shortsStrip(List<ShortItem> shorts) {
+    final rows = <Widget>[];
+    for (var index = 0; index < shorts.length; index += 2) {
+      final first = shorts[index];
+      final second = index + 1 < shorts.length ? shorts[index + 1] : null;
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _shortTile(first)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: second == null
+                    ? const SizedBox.shrink()
+                    : _shortTile(second),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(children: rows);
+  }
+
+  static const double _shortTileHeight = 190;
+
+  Widget _shortTile(ShortItem short) {
+    return SizedBox(
+      height: _shortTileHeight,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(ViseTubeTheme.cardRadius),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [short.gradientStart, short.gradientEnd],
+                ),
+              ),
+            ),
+            if (short.hasThumbnail)
+              Image.network(
+                short.thumbnailUrl!,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) =>
+                    const SizedBox.shrink(),
+              ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: 0.78),
+                    ],
+                    stops: const [0.45, 1],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 0,
+              right: 0,
+              child: IconButton(
+                onPressed: () {},
+                icon: const Icon(Icons.more_vert, color: Colors.white),
+                iconSize: 20,
+                tooltip: 'Opsi lainnya',
+              ),
+            ),
+            Positioned(
+              left: 10,
+              right: 10,
+              bottom: 10,
+              child: Text(
+                short.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  height: 1.25,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _featuredCard(Video video) {
+    return InkWell(
+      onTap: () => _openVideo(video),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                GradientThumbnail(
+                  start: video.gradientStart,
+                  end: video.gradientEnd,
+                  aspectRatio: 16 / 9,
+                  durationLabel: video.formattedDuration,
+                  showPlayIcon: false,
+                  thumbnailUrl: video.thumbnailUrl,
+                ),
+                if (video.isLive)
+                  const Positioned(top: 8, left: 8, child: _Badge(text: 'LIVE')),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ChannelAvatar(
+                  name: video.channelName,
+                  color: channelForVideo(video).color,
+                  radius: 17,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        video.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          height: 1.3,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        _metaLine(video),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: ViseTubeTheme.textMuted,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () {},
+                  icon: const Icon(Icons.more_vert),
+                  tooltip: 'Opsi lainnya',
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _videoGrid(List<Video> videos) {
+    final rows = <Widget>[];
+    for (var index = 0; index < videos.length; index += 2) {
+      final first = videos[index];
+      final second = index + 1 < videos.length ? videos[index + 1] : null;
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _gridCard(first)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: second == null
+                    ? const SizedBox.shrink()
+                    : _gridCard(second),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(children: rows);
+  }
+
+  Widget _gridCard(Video video) {
+    return InkWell(
+      onTap: () => _openVideo(video),
+      borderRadius: BorderRadius.circular(ViseTubeTheme.cardRadius),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Stack(
+            children: [
+              GradientThumbnail(
+                start: video.gradientStart,
+                end: video.gradientEnd,
+                aspectRatio: 16 / 9,
+                durationLabel: video.formattedDuration,
+                showPlayIcon: false,
+                thumbnailUrl: video.thumbnailUrl,
+              ),
+              if (video.isLive)
+                const Positioned(top: 6, left: 6, child: _Badge(text: 'LIVE')),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Text(
+            video.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              height: 1.25,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            _metaLine(video),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: ViseTubeTheme.textMuted,
+              fontSize: 11,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryIconChip extends StatelessWidget {
+  const _CategoryIconChip({required this.icon, this.onTap});
+
+  final IconData icon;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: ViseTubeTheme.chipHeight,
+        height: ViseTubeTheme.chipHeight,
+        decoration: const BoxDecoration(
+          color: ViseTubeTheme.chipBackground,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          icon,
+          size: 18,
+          color: ViseTubeTheme.textPrimary,
+        ),
+      ),
+    );
+  }
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: ViseTubeTheme.badgeRed,
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+          letterSpacing: 0.4,
+        ),
+      ),
+    );
+  }
+}
+
+class _LiveDot extends StatelessWidget {
+  const _LiveDot();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 7,
+      height: 7,
+      decoration: const BoxDecoration(
+        color: ViseTubeTheme.badgeRed,
+        shape: BoxShape.circle,
       ),
     );
   }

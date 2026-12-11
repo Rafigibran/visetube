@@ -1,6 +1,19 @@
 # ViseTube
 
-ViseTube adalah aplikasi video original berbasis Flutter, versi 1.3.0+4, package `com.rafdevplay.visetube`, tanpa iklan dan tanpa login. Semua judul, nama channel, deskripsi, dan komentar di dalam mode contoh adalah data contoh karangan, bukan konten YouTube asli. Desainnya memakai tema gelap navy original, bukan aset, logo, atau kode YouTube. ViseTube bukan afiliasi NewPipe atau YouTube.
+ViseTube adalah aplikasi video original berbasis Flutter, versi 1.4.0+5, package `com.rafdevplay.visetube`, tanpa iklan dan tanpa login. Semua judul, nama channel, deskripsi, dan komentar di dalam mode contoh adalah data contoh karangan, bukan konten YouTube asli. Desainnya memakai tema gelap navy original, bukan aset, logo, atau kode YouTube. ViseTube bukan afiliasi NewPipe atau YouTube.
+
+## Desain 1.4.0+5
+
+Versi ini memakai susunan layar Beranda seperti referensi desain yang diminta:
+
+1. Bilah atas: logo ViseTube merah, tombol cast, lonceng notifikasi dengan lencana merah `9+`, dan tombol cari.
+2. Baris chip pil: satu chip ikon bulat, lalu `Semua`, `Game`, `Diviralkan`, `Podcast`, dan kategori lain. Chip terpilih berwarna putih dengan teks navy.
+3. Shorts: dua petak per baris dengan judul di atas gradasi gelap, tinggi tetap 190 px agar tidak melebar di layar besar.
+4. Satu kartu unggulan selebar layar dengan lencana durasi, avatar channel, judul, dan baris `channel · tayangan · waktu`.
+5. Sisa feed dalam kisi dua kolom dengan thumbnail 16:9, lencana durasi, judul dua baris, dan baris meta satu baris.
+6. Navigasi bawah: Beranda, Shorts, Buat, Subscription, Anda, dengan ikon terisi saat aktif.
+
+Menarik layar ke bawah akan memuat ulang feed. Semua warna, sudut, dan jarak diatur di `lib/theme.dart`.
 
 ## Hasil dry-run Reverse API Engineer
 
@@ -31,7 +44,7 @@ Pendekatan ini mengikuti NewPipe Extractor, pustaka di balik aplikasi NewPipe (G
 Endpoint, semua di bawah `https://www.youtube.com/youtubei/v1/`, dengan POST JSON dan parameter `prettyPrint=false`, tanpa parameter `key`:
 
 1. `search`, untuk pencarian, kategori, dan feed Beranda. Body memakai context client WEB ditambah `query`. Feed Beranda tidak memakai `browse` dengan `browseId` `FEtrending`: probe live 2026-12-08 membuktikan endpoint itu selalu 400 `INVALID_ARGUMENT` dari VM, dengan atau tanpa `params` extractor, jadi feed Semua memakai query `trending` dan Baru diupload memakai query `video terbaru` lewat `search`. Tanpa `params` pemfilter tipe, karena nilai `params` untuk filter video atau channel belum terverifikasi dari pembacaan dan ditandai unknown. Hasil dibaca dari `contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents`, tiap `itemSectionRenderer.contents` berisi `videoRenderer`, `channelRenderer`, `playlistRenderer`, `showRenderer`, atau `lockupViewModel`.
-2. `browse`, tidak dipakai lagi untuk feed. `FEwhat_to_watch` hanya mengembalikan nudge riwayat kosong tanpa video secara anonim, dan `FEtrending` selalu 400, jadi endpoint ini tidak dipakai di v1.3.0+4.
+2. `browse`, tidak dipakai lagi untuk feed. `FEwhat_to_watch` hanya mengembalikan nudge riwayat kosong tanpa video secara anonim, dan `FEtrending` selalu 400, jadi endpoint ini tidak dipakai di v1.4.0+5.
 3. `player`, untuk detail video dan stream. Body memakai `videoId`, `contentCheckOk` true, `racyCheckOk` true, dan `cpn` 16 karakter; `playbackContext` hanya dipakai pada percobaan WEB. Endpoint ini tidak memakai satu client tetap: layanan streaming di `lib/data/newpipe_api.dart` (`YoutubeStreamingService`) mencoba rantai client, ANDROID dulu, lalu VISIONOS, lalu WEB, masing-masing dengan context dan header client-nya sendiri. Client VISIONOS memakai URL `youtubei.googleapis.com` dengan parameter `t` (12 karakter) dan `id`, header User-Agent visionOS, dan `X-Goog-Api-Format-Version` 2, sesuai extractor; poToken dan SABR tidak dipakai, lihat bagian Pola NewPipe yang ditiru.
 4. Continuation, untuk halaman berikutnya. Token dibaca dari `continuationItemRenderer.continuationEndpoint.continuationCommand.token`. Halaman lanjutan diminta dengan POST ke endpoint `search` dengan body context ditambah `continuation`, dan dibaca dari `onResponseReceivedCommands[0].appendContinuationItemsAction.continuationItems`.
 
@@ -147,7 +160,7 @@ Mode contoh tidak memakai jaringan. Filter chip di Beranda memfilter data contoh
 Bila video Live masih tidak bisa ditonton di HP, kirim:
 
 1. Screenshot Beranda yang menunjukkan chip Live atau Contoh, beserta alasan error dan tombol Coba lagi bila banner contoh tampil.
-2. Versi aplikasi dari layar Profil (mis. "ViseTube 1.3.0+4").
+2. Versi aplikasi dari layar Profil (mis. "ViseTube 1.4.0+5").
 3. Satu judul video Live yang dicoba, dan apa yang terjadi setelah judul itu diketuk (memutar, placeholder, atau pesan error).
 
 ## Menjalankan test dan build

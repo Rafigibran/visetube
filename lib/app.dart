@@ -7,6 +7,7 @@ import 'screens/profile_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/shorts_screen.dart';
 import 'screens/subscriptions_screen.dart';
+import 'theme.dart';
 
 class MainScaffold extends StatefulWidget {
   const MainScaffold({super.key});
@@ -40,32 +41,58 @@ class _MainScaffoldState extends State<MainScaffold> {
           const ProfileScreen(),
         ],
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _index,
-        onTap: (index) {
-          setState(() {
-            _index = index;
-          });
-        },
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Beranda'),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.play_circle_outline),
-            label: 'Shorts',
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(
+            top: BorderSide(color: Color(0xFF15263B), width: 1),
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.add_circle_outline),
-            label: 'Buat',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.subscriptions_outlined),
-            label: 'Subscription',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.account_circle_outlined),
-            label: 'Anda',
-          ),
-        ],
+        ),
+        child: BottomNavigationBar(
+          currentIndex: _index,
+          onTap: (index) {
+            setState(() {
+              _index = index;
+            });
+          },
+          items: [
+            BottomNavigationBarItem(
+              icon: const Icon(Icons.home_outlined),
+              activeIcon: const Icon(Icons.home),
+              label: 'Beranda',
+            ),
+            BottomNavigationBarItem(
+              icon: const Icon(Icons.bolt_outlined),
+              activeIcon: const Icon(Icons.bolt),
+              label: 'Shorts',
+            ),
+            BottomNavigationBarItem(
+              icon: const Icon(Icons.add),
+              activeIcon: Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Icon(
+                  Icons.add,
+                  color: ViseTubeTheme.background,
+                  size: 18,
+                ),
+              ),
+              label: 'Buat',
+            ),
+            BottomNavigationBarItem(
+              icon: const Icon(Icons.subscriptions_outlined),
+              activeIcon: const Icon(Icons.subscriptions),
+              label: 'Subscription',
+            ),
+            BottomNavigationBarItem(
+              icon: const Icon(Icons.account_circle_outlined),
+              activeIcon: const Icon(Icons.account_circle),
+              label: 'Anda',
+            ),
+          ],
+        ),
       ),
     );
   }

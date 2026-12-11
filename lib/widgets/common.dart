@@ -13,16 +13,16 @@ class ViseTubeWordmark extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 30,
-          height: 30,
+          width: fontSize * 1.55,
+          height: fontSize * 1.1,
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(8),
+            color: ViseTubeTheme.brandRed,
+            borderRadius: BorderRadius.circular(fontSize * 0.32),
           ),
-          child: const Icon(
-            Icons.play_arrow,
-            color: ViseTubeTheme.background,
-            size: 22,
+          child: Icon(
+            Icons.play_arrow_rounded,
+            color: Colors.white,
+            size: fontSize * 0.9,
           ),
         ),
         const SizedBox(width: 6),
@@ -30,12 +30,69 @@ class ViseTubeWordmark extends StatelessWidget {
           'ViseTube',
           style: TextStyle(
             fontSize: fontSize,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w700,
             color: Colors.white,
-            letterSpacing: 0.2,
+            letterSpacing: -0.6,
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Chip pil di baris kategori. Bila dipilih, latar putih dan teks navy,
+/// seperti referensi desain.
+class PillChip extends StatelessWidget {
+  const PillChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    this.onTap,
+    this.leadingIcon,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+  final IconData? leadingIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: ViseTubeTheme.chipHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: selected ? Colors.white : ViseTubeTheme.chipBackground,
+          borderRadius: BorderRadius.circular(ViseTubeTheme.chipRadius),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (leadingIcon != null) ...[
+              Icon(
+                leadingIcon,
+                size: 17,
+                color: selected
+                    ? ViseTubeTheme.background
+                    : ViseTubeTheme.textPrimary,
+              ),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                color: selected
+                    ? ViseTubeTheme.background
+                    : ViseTubeTheme.textPrimary,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -90,6 +147,7 @@ class GradientThumbnail extends StatelessWidget {
     this.showPlayIcon = true,
     this.child,
     this.thumbnailUrl,
+    this.borderRadius = ViseTubeTheme.cardRadius,
   });
 
   final Color start;
@@ -99,6 +157,7 @@ class GradientThumbnail extends StatelessWidget {
   final bool showPlayIcon;
   final Widget? child;
   final String? thumbnailUrl;
+  final double borderRadius;
 
   bool get _hasThumbnail => thumbnailUrl != null && thumbnailUrl!.isNotEmpty;
 
@@ -108,7 +167,7 @@ class GradientThumbnail extends StatelessWidget {
       aspectRatio: aspectRatio,
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(borderRadius),
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
@@ -116,7 +175,7 @@ class GradientThumbnail extends StatelessWidget {
           ),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(borderRadius),
           child: Stack(
             children: [
               if (_hasThumbnail)
@@ -143,11 +202,11 @@ class GradientThumbnail extends StatelessWidget {
                   bottom: 6,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
+                      horizontal: 5,
+                      vertical: 1,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.black87,
+                      color: Colors.black.withValues(alpha: 0.82),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
@@ -156,6 +215,7 @@ class GradientThumbnail extends StatelessWidget {
                         color: Colors.white,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
+                        height: 1.3,
                       ),
                     ),
                   ),
@@ -180,12 +240,12 @@ class NotificationButton extends StatelessWidget {
       children: [
         IconButton(
           onPressed: onPressed,
-          icon: const Icon(Icons.notifications_outlined),
+          icon: const Icon(Icons.notifications_none_rounded),
           tooltip: 'Notifikasi',
         ),
         Positioned(
-          right: 6,
-          top: 6,
+          right: 4,
+          top: 5,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
             decoration: BoxDecoration(
