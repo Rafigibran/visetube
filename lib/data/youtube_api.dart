@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../models.dart';
+import 'extractor_api.dart';
 import 'newpipe_api.dart';
 import 'sample_data.dart';
 
@@ -181,24 +182,57 @@ class YoutubeDataApiSource implements VideoDataSource {
   }
 }
 
+/// Klien data dengan rantai sumber: sumber utama, sumber kedua, lalu
+/// data contoh.
+///
+/// Urutan bawaan tanpa API key:
+/// 1. `ExtractorDataSource`, ekstraktor perangkat yang bisa memberi URL
+///    stream siap putar.
+/// 2. `NewPipeStyleDataSource`, pembacaan Innertube manual.
+/// 3. `SampleDataSource`, data contoh lokal.
+///
+/// Bila `YOUTUBE_API_KEY` diisi, YouTube Data API v3 resmi dipakai lebih
+/// dulu, lalu ekstraktor perangkat untuk URL stream, lalu data contoh.
 class ApiClient implements VideoDataSource {
-  ApiClient({VideoDataSource? source, VideoDataSource? fallbackSource})
-    : _primary =
-          source ??
-          (usesOfficialApi ? YoutubeDataApiSource() : NewPipeStyleDataSource()),
-      _fallback = fallbackSource ?? const SampleDataSource();
+  ApiClient({
+    VideoDataSource? source,
+    VideoDataSource? secondary,
+    VideoDataSource? fallbackSource,
+  }) : _sources = _buildSources(source, secondary),
+       _fallback = fallbackSource ?? const SampleDataSource();
 
   static bool get usesOfficialApi =>
       const String.fromEnvironment('YOUTUBE_API_KEY').isNotEmpty;
 
   static String get modeLabel => usesOfficialApi
-      ? 'YouTube Data API v3 resmi'
-      : 'Live gaya NewPipe (Innertube)';
+      ? 'YouTube Data API v3 resmi + ekstraktor perangkat'
+      : 'Ekstraktor perangkat (gaya NewPipe)';
 
-  final VideoDataSource _primary;
+  static List<VideoDataSource> _buildSources(
+    VideoDataSource? source,
+    VideoDataSource? secondary,
+  ) {
+    if (source != null) {
+      return <VideoDataSource>[source, ?secondary];
+    }
+    if (usesOfficialApi) {
+      return <VideoDataSource>[
+        YoutubeDataApiSource(),
+        secondary ?? ExtractorDataSource(),
+      ];
+    }
+    return <VideoDataSource>[
+      ExtractorDataSource(),
+      secondary ?? NewPipeStyleDataSource(),
+    ];
+  }
+
+  final List<VideoDataSource> _sources;
   final VideoDataSource _fallback;
   bool _usedFallback = false;
   Object? _lastError;
+
+  VideoDataSource get _primary => _sources.first;
 
   bool get usedFallback => _usedFallback;
   bool get usesFallback => _usedFallback;
@@ -215,15 +249,19 @@ class ApiClient implements VideoDataSource {
   VideoDataSource get primarySource => _primary;
 
   Future<T> _run<T>(Future<T> Function(VideoDataSource source) action) async {
-    try {
-      final result = await action(_primary);
-      _lastError = null;
-      return result;
-    } catch (error) {
-      _lastError = error;
-      _usedFallback = true;
-      return action(_fallback);
+    Object? firstError;
+    for (final source in _sources) {
+      try {
+        final result = await action(source);
+        _lastError = null;
+        return result;
+      } catch (error) {
+        firstError ??= error;
+      }
     }
+    _lastError = firstError;
+    _usedFallback = true;
+    return action(_fallback);
   }
 
   @override

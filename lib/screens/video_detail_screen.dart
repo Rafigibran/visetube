@@ -111,7 +111,7 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
     }
     final effective = detail ?? widget.video;
     if (effective.hasStreamUrl) {
-      return 'Stream progresif tersedia. Pemutar di atas akan memutar video setelah dimuat.';
+      return 'Stream siap putar didapat dari ekstraktor perangkat. Kualitas dibatasi stream gabungan YouTube, sekitar 360p.';
     }
     if (effective.adaptiveOnly) {
       return 'Video ini hanya tersedia dalam format video dan audio terpisah (adaptive), yang belum didukung pemutar ini.';
@@ -151,7 +151,10 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
                 if (streamUrl != null && streamUrl.isNotEmpty) {
                   return AspectRatio(
                     aspectRatio: 16 / 9,
-                    child: VideoPlayerWidget(streamUrl: streamUrl),
+                    child: VideoPlayerWidget(
+                      streamUrl: streamUrl,
+                      httpHeaders: _detailVideo?.httpHeaders,
+                    ),
                   );
                 }
                 return GradientThumbnail(

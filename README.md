@@ -1,8 +1,24 @@
 # ViseTube
 
-ViseTube adalah aplikasi video original berbasis Flutter, versi 1.4.0+5, package `com.rafdevplay.visetube`, tanpa iklan dan tanpa login. Semua judul, nama channel, deskripsi, dan komentar di dalam mode contoh adalah data contoh karangan, bukan konten YouTube asli. Desainnya memakai tema gelap navy original, bukan aset, logo, atau kode YouTube. ViseTube bukan afiliasi NewPipe atau YouTube.
+ViseTube adalah aplikasi video original berbasis Flutter, versi 1.5.0+6, package `com.rafdevplay.visetube`, tanpa iklan dan tanpa login. Semua judul, nama channel, deskripsi, dan komentar di dalam mode contoh adalah data contoh karangan, bukan konten YouTube asli. Desainnya memakai tema gelap navy original, bukan aset, logo, atau kode YouTube. ViseTube bukan afiliasi NewPipe atau YouTube.
 
-## Desain 1.4.0+5
+## Pemutaran video 1.5.0+6
+
+Sejak versi ini, aplikasi bisa memutar video YouTube sungguhan, bukan hanya data contoh.
+
+1. Daftar video, pencarian, dan Shorts tetap memakai pembacaan Innertube manual di `lib/data/newpipe_api.dart`, seperti NewPipe.
+2. URL stream diambil oleh `lib/data/extractor_api.dart` memakai paket `youtube_explode_dart`. Paket ini memecahkan `signatureCipher` dan parameter `n`, jadi URL yang dihasilkan bisa diputar.
+3. Urutan percobaan: client bawaan tanpa halaman tonton, lalu client IOS (sering memberi HLS), lalu rantai client manual ANDROID/VISIONOS/WEB, lalu data contoh.
+4. Pemutar memakai `video_player`. Header tambahan (User-Agent) dikirim untuk manifest HLS.
+
+Batasan yang jujur:
+
+1. Stream gabungan YouTube dibatasi sekitar 360p. Kualitas lebih tinggi hanya tersedia sebagai video dan audio terpisah, dan penggabungan dua stream belum diimplementasikan.
+2. YouTube membatasi permintaan dari alamat IP pusat data. Di VM ini, sebagian besar video menjawab "unplayable", sedangkan satu video uji (URL stream `itag=18`, jawaban HTTP 206 `video/mp4`) berhasil. Perilaku di HP dengan IP seluler bisa berbeda dan belum diuji di perangkat.
+3. Tidak ada login, tidak ada poToken, dan tidak ada cookie akun. Video yang butuh login atau dibatasi usia tidak bisa diputar.
+4. Di web, permintaan ekstraksi diblokir CORS, jadi aplikasi web memakai data contoh.
+
+## Desain 1.5.0+6
 
 Versi ini memakai susunan layar Beranda seperti referensi desain yang diminta:
 
@@ -44,7 +60,7 @@ Pendekatan ini mengikuti NewPipe Extractor, pustaka di balik aplikasi NewPipe (G
 Endpoint, semua di bawah `https://www.youtube.com/youtubei/v1/`, dengan POST JSON dan parameter `prettyPrint=false`, tanpa parameter `key`:
 
 1. `search`, untuk pencarian, kategori, dan feed Beranda. Body memakai context client WEB ditambah `query`. Feed Beranda tidak memakai `browse` dengan `browseId` `FEtrending`: probe live 2026-12-08 membuktikan endpoint itu selalu 400 `INVALID_ARGUMENT` dari VM, dengan atau tanpa `params` extractor, jadi feed Semua memakai query `trending` dan Baru diupload memakai query `video terbaru` lewat `search`. Tanpa `params` pemfilter tipe, karena nilai `params` untuk filter video atau channel belum terverifikasi dari pembacaan dan ditandai unknown. Hasil dibaca dari `contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents`, tiap `itemSectionRenderer.contents` berisi `videoRenderer`, `channelRenderer`, `playlistRenderer`, `showRenderer`, atau `lockupViewModel`.
-2. `browse`, tidak dipakai lagi untuk feed. `FEwhat_to_watch` hanya mengembalikan nudge riwayat kosong tanpa video secara anonim, dan `FEtrending` selalu 400, jadi endpoint ini tidak dipakai di v1.4.0+5.
+2. `browse`, tidak dipakai lagi untuk feed. `FEwhat_to_watch` hanya mengembalikan nudge riwayat kosong tanpa video secara anonim, dan `FEtrending` selalu 400, jadi endpoint ini tidak dipakai di v1.5.0+6.
 3. `player`, untuk detail video dan stream. Body memakai `videoId`, `contentCheckOk` true, `racyCheckOk` true, dan `cpn` 16 karakter; `playbackContext` hanya dipakai pada percobaan WEB. Endpoint ini tidak memakai satu client tetap: layanan streaming di `lib/data/newpipe_api.dart` (`YoutubeStreamingService`) mencoba rantai client, ANDROID dulu, lalu VISIONOS, lalu WEB, masing-masing dengan context dan header client-nya sendiri. Client VISIONOS memakai URL `youtubei.googleapis.com` dengan parameter `t` (12 karakter) dan `id`, header User-Agent visionOS, dan `X-Goog-Api-Format-Version` 2, sesuai extractor; poToken dan SABR tidak dipakai, lihat bagian Pola NewPipe yang ditiru.
 4. Continuation, untuk halaman berikutnya. Token dibaca dari `continuationItemRenderer.continuationEndpoint.continuationCommand.token`. Halaman lanjutan diminta dengan POST ke endpoint `search` dengan body context ditambah `continuation`, dan dibaca dari `onResponseReceivedCommands[0].appendContinuationItemsAction.continuationItems`.
 
@@ -160,7 +176,7 @@ Mode contoh tidak memakai jaringan. Filter chip di Beranda memfilter data contoh
 Bila video Live masih tidak bisa ditonton di HP, kirim:
 
 1. Screenshot Beranda yang menunjukkan chip Live atau Contoh, beserta alasan error dan tombol Coba lagi bila banner contoh tampil.
-2. Versi aplikasi dari layar Profil (mis. "ViseTube 1.4.0+5").
+2. Versi aplikasi dari layar Profil (mis. "ViseTube 1.5.0+6").
 3. Satu judul video Live yang dicoba, dan apa yang terjadi setelah judul itu diketuk (memutar, placeholder, atau pesan error).
 
 ## Menjalankan test dan build

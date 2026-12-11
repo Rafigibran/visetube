@@ -46,6 +46,7 @@ class Video {
     this.thumbnailUrl,
     this.channelId = '',
     this.streamUrl,
+    this.httpHeaders,
     this.cipheredOnly = false,
     this.adaptiveOnly = false,
   });
@@ -67,6 +68,9 @@ class Video {
   final String? thumbnailUrl;
   final String channelId;
   final String? streamUrl;
+
+  /// Header tambahan untuk pemutar, mis. User-Agent pada manifest HLS.
+  final Map<String, String>? httpHeaders;
   final bool cipheredOnly;
   final bool adaptiveOnly;
 

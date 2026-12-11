@@ -26,11 +26,15 @@ class VideoPlayerWidget extends StatefulWidget {
   const VideoPlayerWidget({
     super.key,
     required this.streamUrl,
+    this.httpHeaders,
     this.autoplay = true,
     this.fillScreen = false,
   });
 
   final String streamUrl;
+
+  /// Header tambahan dari sumber data, mis. User-Agent untuk HLS.
+  final Map<String, String>? httpHeaders;
   final bool autoplay;
   final bool fillScreen;
 
@@ -62,7 +66,10 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     final oldController = _controller;
     _controller = null;
     _error = null;
-    final controller = VideoPlayerController.networkUrl(Uri.parse(streamUrl));
+    final controller = VideoPlayerController.networkUrl(
+      Uri.parse(streamUrl),
+      httpHeaders: widget.httpHeaders ?? const <String, String>{},
+    );
     _controller = controller;
     _initializeFuture = controller
         .initialize()

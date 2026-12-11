@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:visetube/data/extractor_api.dart';
 import 'package:visetube/data/newpipe_api.dart';
 import 'package:visetube/data/sample_data.dart';
 import 'package:visetube/data/youtube_api.dart';
@@ -86,16 +87,16 @@ void main() {
   });
 
   group('ApiClient', () {
-    test('tanpa API key memakai sumber gaya NewPipe sebagai default', () {
+    test('tanpa API key memakai ekstraktor perangkat sebagai default', () {
       final client = ApiClient(source: const SampleDataSource());
       expect(ApiClient.usesOfficialApi, isFalse);
-      expect(ApiClient.modeLabel, 'Live gaya NewPipe (Innertube)');
+      expect(ApiClient.modeLabel, 'Ekstraktor perangkat (gaya NewPipe)');
       expect(client.source, isA<SampleDataSource>());
     });
 
-    test('ApiClient default memakai NewPipeStyleDataSource', () {
+    test('ApiClient default memakai ExtractorDataSource', () {
       final client = ApiClient();
-      expect(client.primarySource, isA<NewPipeStyleDataSource>());
+      expect(client.primarySource, isA<ExtractorDataSource>());
     });
 
     test('fallback ke contoh bila sumber utama gagal', () async {

@@ -79,6 +79,6 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: ProfileScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('1.4.0+5'), findsWidgets);
+    expect(find.textContaining('1.5.0+6'), findsWidgets);
   });
 }
